@@ -1,0 +1,9 @@
+transition_type,samples,Accuracy,Top3_Accuracy,model
+Same Station,627850,1.0,1.0,Current Station
+Station Change,346054,0.0,0.0,Current Station
+Same Station,627850,0.5641681930397388,0.7945974356932388,User Favorite Stations
+Station Change,346054,0.22694146000335208,0.4953677749715362,User Favorite Stations
+Same Station,627850,0.9992100023891056,0.9999028430357569,Markov Transition
+Station Change,346054,0.0009998439549896837,0.3053743057441902,Markov Transition
+Same Station,627850,0.9545098351517082,0.9952520506490403,Personal Markov
+Station Change,346054,0.09054656209724495,0.47382200465823254,Personal Markov
