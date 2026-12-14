@@ -1,0 +1,25 @@
+{
+    "algorithm": "KMeans",
+    "n_clusters": 2,
+    "random_state": 42,
+    "total_users": 9739,
+    "clustered_users": 9112,
+    "unassigned_users": 627,
+    "coverage": 0.9356196734777698,
+    "silhouette": 0.31969913740238637,
+    "davies_bouldin": 1.343418111513532,
+    "calinski_harabasz": 4374.477064880112,
+    "feature_columns": [
+        "active_days",
+        "sessions_per_active_day",
+        "mean_duration_min",
+        "median_duration_min",
+        "unique_stations",
+        "station_change_ratio",
+        "mean_transition_km",
+        "night_session_ratio",
+        "weekend_session_ratio"
+    ],
+    "sklearn_version": "1.10.0",
+    "pca_explained_variance": 0.6026844876891269
+}
