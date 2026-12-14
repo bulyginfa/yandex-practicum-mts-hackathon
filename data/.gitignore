@@ -1,0 +1,3 @@
+# Локальные выгрузки для расчёта и показа предупреждений
+/processed/outages/
+/processed/outage_*.parquet

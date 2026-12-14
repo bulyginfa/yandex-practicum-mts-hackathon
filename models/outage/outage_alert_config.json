@@ -1,0 +1,65 @@
+{
+  "feature_columns": [
+    "time_sin",
+    "time_cos",
+    "is_weekend",
+    "unique_users_previous_2h",
+    "mean_load_previous_2h",
+    "starts_previous_2h",
+    "load_change_1h",
+    "usual_load_2h",
+    "usual_starts_1h",
+    "share_days_with_start_2h",
+    "active_share_28d",
+    "gap_p90_minutes_28d",
+    "history_coverage_pct",
+    "previous_alerts_28d",
+    "nearest_distance_km",
+    "active_neighbor_share",
+    "neighbor_load_2h",
+    "neighbor_load_change",
+    "users_seen_on_neighbors_share",
+    "network_session_starts_2h"
+  ],
+  "target": "is_long_outage",
+  "source_target": "remaining_minutes",
+  "silence_minutes": 120,
+  "long_threshold_minutes": 253.62333333333333,
+  "probability_threshold": 0.14007046400304132,
+  "regression_threshold_minutes": 80.49068059305118,
+  "time_model": "outage_model.cbm",
+  "model_params": {
+    "loss_function": "Logloss",
+    "learning_rate": 0.05,
+    "random_seed": 42,
+    "verbose": false,
+    "allow_writing_files": false,
+    "depth": 4,
+    "iterations": 91
+  },
+  "selection": {
+    "split": "val",
+    "model_metric": "Logloss",
+    "threshold_metric": "F1",
+    "depths": [
+      2,
+      4,
+      6
+    ],
+    "max_trees": 500,
+    "early_stopping_rounds": 60
+  },
+  "reason_settings": {
+    "min_new_users": 1,
+    "min_load_change": 0.0,
+    "usual_starts_limit": 1.0
+  },
+  "versions": {
+    "Python": "3.12.3",
+    "numpy": "2.5.5",
+    "polars": "2.2.0",
+    "matplotlib": "3.11.2",
+    "catboost": "1.2.10",
+    "scikit-learn": "1.10.0"
+  }
+}
