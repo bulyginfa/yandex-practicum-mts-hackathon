@@ -7,8 +7,8 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
-ROOT = Path(__file__).resolve().parents[1]
-MODEL_DIR = ROOT / "models" / "outage"
+from .outage_paths import MODEL_DIR
+
 KEYS = ["station_id", "alert_time"]
 SERVICE_COLUMNS = [*KEYS, "split"]
 PREDICTION_COLUMNS = [
@@ -56,13 +56,15 @@ def event_columns(df, columns):
     time_type = events.schema["alert_time"]
     if not isinstance(time_type, pl.Datetime) or time_type.time_zone is not None:
         raise ValueError("Нужен alert_time без часового пояса, как в исходной выгрузке")
+    if not events["alert_time"].equals(events["alert_time"].dt.truncate("30m")):
+        raise ValueError("Время сигнала должно приходиться на границу получаса")
     if events.select(KEYS).is_duplicated().any():
         raise ValueError("Повторяется пара station_id и alert_time")
     return events
 
 
 class OutagePredictor:
-    """Загружает обе обученные модели один раз для расчёта по готовым признакам."""
+    """По умолчанию использует ансамбль и классификатор с историей станции."""
 
     def __init__(self, model_dir=MODEL_DIR):
         # Для просмотра готового Parquet загрузка CatBoost не нужна.
@@ -88,6 +90,14 @@ class OutagePredictor:
             raise ValueError("Проверьте цель регрессии и единицу измерения времени")
         if not 0 < self.threshold < 1:
             raise ValueError("Порог вероятности должен быть между 0 и 1")
+        # Неполные данные для основной модели не должны приводить к смене порога.
+        if time_settings.get("method") != "mae_hazard_median" or len(self.feature_columns) != 41:
+            raise ValueError("Для прогноза нужны ансамбль v1 и 41 признак")
+        from .outage_hazard import DiscreteHazard
+
+        self.hazard = DiscreteHazard().load_model(
+            folder / time_settings["hazard_model"], self.feature_columns
+        )
 
         self.regressor = CatBoostRegressor()
         self.classifier = CatBoostClassifier()
@@ -118,7 +128,12 @@ class OutagePredictor:
         if events.is_empty():
             minutes = probabilities = np.empty(0, dtype=float)
         else:
-            minutes = self.regressor.predict(values)
+            minutes = np.maximum(0, self.regressor.predict(values))
+            # При первом сигнале риск определяет классификатор, затем — условная кривая.
+            median, _, _ = self.hazard.predict(
+                features.to_pandas(), self.settings["long_threshold_minutes"]
+            )
+            minutes = (minutes + median) / 2
             probabilities = self.classifier.predict_proba(values)[:, 1]
 
         # В ноутбуке сигнал на самой границе получает повышенный приоритет.

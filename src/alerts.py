@@ -7,11 +7,10 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from .outage_paths import DATA, DATA_DIR, MODELS, MODEL_DIR, OUTAGES_DIR
 from .outage_prediction import (
     KEYS,
-    MODEL_DIR,
     PREDICTION_COLUMNS,
-    ROOT,
     SERVICE_COLUMNS,
     OutagePredictor,
     as_polars,
@@ -19,7 +18,6 @@ from .outage_prediction import (
     restore_frame,
 )
 
-DATA_DIR = ROOT / "data" / "processed"
 DETAIL_COLUMNS = [
     "first_empty_slot",
     "active_neighbors",
@@ -179,7 +177,7 @@ def load_alerts(path=DATA_DIR / "outage_alerts.parquet", *, station_id=None, hig
     if not Path(path).is_file():
         raise FileNotFoundError(
             f"Нет файла {path}. Получите готовую таблицу у команды "
-            "или выполните python -m src.alerts --input-dir <каталог выгрузки>."
+            "или выполните python -m src.train_outage."
         )
     table = pl.scan_parquet(path).select(ALERT_COLUMNS)
     if station_id is not None:
@@ -189,50 +187,51 @@ def load_alerts(path=DATA_DIR / "outage_alerts.parquet", *, station_id=None, hig
     return table.collect()
 
 
-def find_outage_dir():
-    """Ищет одну полную выгрузку в тех же каталогах, что и ноутбуки."""
-    for folder in [DATA_DIR / "outages", ROOT / "outages", ROOT.parent / "outages"]:
-        if all(
-            (folder / name).is_file()
-            for name in ["outage_features.parquet", "outage_candidates.parquet"]
-        ):
-            return folder
-    raise FileNotFoundError(
-        "Укажите через --input-dir каталог с outage_features.parquet и outage_candidates.parquet."
-    )
-
-
-def export_alerts(input_dir=None, output_dir=DATA_DIR):
-    """Готовит для демонстрации те же события сентября — ноября, что и в ноутбуке."""
-    source = Path(input_dir) if input_dir is not None else find_outage_dir()
+def export_alerts(input_dir=None, output_dir=DATA_DIR, *, model_dir=MODEL_DIR):
+    """Выгрузить первые предупреждения отдельно или обновить обе таблицы готового комплекта."""
     destination = Path(output_dir)
-    if source.resolve() == destination.resolve():
+    source = Path(input_dir) if input_dir is not None else OUTAGES_DIR
+    folder = source / "notebooks"
+    if destination.resolve() in (source.resolve(), folder.resolve()):
         raise ValueError("Укажите другой каталог для выгрузки, чтобы сохранить эталон ноутбука")
-    features = pl.read_parquet(source / "outage_features.parquet").filter(
+    # В готовом комплекте обе таблицы и их контрольные суммы обновляются вместе.
+    if (destination / "outage_manifest.json").is_file():
+        from .outage_bundle import refresh
+
+        root = destination.resolve().parents[1]
+        if (
+            destination.resolve() != root / DATA
+            or (root / MODELS).resolve() != Path(model_dir).resolve()
+        ):
+            raise ValueError("Для пересчёта используйте модели из того же комплекта")
+        if input_dir is not None:
+            raise ValueError(
+                "Для замены исходных данных всего комплекта выполните python -m src.train_outage"
+            )
+        refresh(root)
+        return load_alerts(destination / "outage_alerts.parquet")
+
+    # В корне outages лежат только 20 базовых признаков. Для прогноза нужны все 41.
+    features = pl.read_parquet(folder / "outage_features.parquet").filter(
         pl.col("split").is_in(["val", "test"])
     )
-    candidates = pl.read_parquet(source / "outage_candidates.parquet")
     if features.is_empty():
         raise ValueError("Нет сигналов для валидационной и тестовой выборок")
-
-    predictor = OutagePredictor()
+    candidates = pl.read_parquet(source / "outage_candidates.parquet")
+    predictor = OutagePredictor(model_dir)
     inputs = prepare_alert_inputs(features, candidates, predictor.feature_columns)
     alerts = make_alerts(inputs, predictor)
-
     destination.mkdir(parents=True, exist_ok=True)
-    inputs.write_parquet(destination / "outage_alert_inputs.parquet", compression="zstd")
-    alerts.write_parquet(destination / "outage_alerts.parquet", compression="zstd")
+    inputs.write_parquet(destination / "outage_alert_inputs.parquet")
+    alerts.write_parquet(destination / "outage_alerts.parquet")
     return alerts
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Подготовка предупреждений для Dashboard")
-    parser.add_argument(
-        "--input-dir", type=Path, help="Каталог с результатами детектора и признаками"
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, help="Каталог с результатами ноутбуков")
     parser.add_argument("--output-dir", type=Path, default=DATA_DIR)
     args = parser.parse_args()
-    result = export_alerts(args.input_dir, args.output_dir)
-    print("Сигналов детектора", result.height)
-    print("С повышенным приоритетом", result["is_long_alert"].sum())
-    print("Результаты сохранены в", args.output_dir)
+    alerts = export_alerts(args.input_dir, args.output_dir)
+    print("Сигналов детектора", alerts.height)
+    print("С повышенным приоритетом", alerts["is_long_alert"].sum())

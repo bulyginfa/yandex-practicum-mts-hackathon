@@ -19,51 +19,62 @@
     "neighbor_load_2h",
     "neighbor_load_change",
     "users_seen_on_neighbors_share",
-    "network_session_starts_2h"
+    "network_session_starts_2h",
+    "hist_mean_starts_1h",
+    "hist_mean_starts_4h",
+    "hist_no_start_share_1h",
+    "hist_no_start_share_4h",
+    "hist_same_type_no_start_share_4h",
+    "hist_recent_no_start_share_4h",
+    "hist_mean_wait_min",
+    "hist_median_wait_min",
+    "hist_p90_wait_min",
+    "hist_same_type_mean_wait_min",
+    "hist_recent_mean_wait_min",
+    "hist_recent_start_ratio",
+    "hist_starts_per_hour_before_gap",
+    "hist_last_start_age_min",
+    "hist_before_load_ratio",
+    "hist_usual_load_4h",
+    "neighbor_starts_per_station_2h",
+    "neighbor_start_ratio",
+    "neighbor_load_ratio",
+    "neighbor_peak_load_ratio",
+    "neighbor_usual_load_vs_station"
   ],
-  "target": "remaining_minutes",
-  "target_unit": "minutes",
   "silence_minutes": 120,
-  "model_params": {
-    "loss_function": "MAE",
-    "learning_rate": 0.05,
-    "random_seed": 42,
-    "verbose": false,
-    "allow_writing_files": false,
-    "depth": 2,
-    "iterations": 90
-  },
-  "selection": {
-    "metric": "MAE",
-    "split": "val",
-    "depths": [
-      2,
-      4,
-      6
-    ],
-    "max_trees": 500,
-    "early_stopping_rounds": 60
-  },
-  "median_minutes": 46.474999999999994,
-  "group_column": "usual_starts_1h",
-  "group_bounds": [
-    1.35,
-    1.85,
-    2.5
-  ],
-  "group_medians": [
-    83.25,
-    48.483333333333334,
-    39.3,
-    28.849999999999998
-  ],
   "long_threshold_minutes": 253.62333333333333,
   "versions": {
     "Python": "3.12.3",
-    "numpy": "2.5.5",
-    "polars": "2.2.0",
-    "matplotlib": "3.11.2",
     "catboost": "1.2.10",
-    "scikit-learn": "1.10.0"
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "polars": "2.2.0",
+    "pyarrow": "26.0.1"
+  },
+  "target": "remaining_minutes",
+  "target_unit": "minutes",
+  "model_params": {
+    "iterations": 90,
+    "learning_rate": 0.05,
+    "depth": 2,
+    "loss_function": "MAE",
+    "thread_count": 2,
+    "random_seed": 42,
+    "verbose": false,
+    "allow_writing_files": false
+  },
+  "method": "mae_hazard_median",
+  "hazard_model": "outage_hazard.cbm",
+  "hazard_params": {
+    "iterations": 120,
+    "learning_rate": 0.05,
+    "depth": 3,
+    "l2_leaf_reg": 5,
+    "loss_function": "Logloss",
+    "thread_count": 2,
+    "random_seed": 42,
+    "verbose": false,
+    "allow_writing_files": false
   }
 }
