@@ -1,0 +1,6 @@
+min_distance_km,max_gap_seconds,transitions,rule_flags,rule_percent,both_flags
+5,30,75950,2165,2.85,235
+10,30,75950,1147,1.51,235
+15,30,75950,664,0.87,222
+10,15,75950,441,0.58,160
+10,60,75950,2105,2.77,317

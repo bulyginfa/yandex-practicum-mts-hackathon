@@ -42,7 +42,7 @@ data/processed/
 .DS_Store
 Thumbs.db.ruff_cache/
 *.py[cod]
-!/models/outages/
+!/models/outage/
 !/models/user_clustering/
 !/tower_load/*.parquet
 !/data/raw/
