@@ -5,3 +5,10 @@ polars==2.2.0
 pandas==3.1.2
 pyarrow==26.0.1
 fastexcel==0.22.0
+
+# Выполнение ноутбуков.
+jupyterlab==4.7.0
+ipykernel==7.4.0
+nbconvert==7.18.0
+matplotlib==3.11.2
+scikit-learn==1.10.0

@@ -12,6 +12,9 @@ from polars.testing import assert_frame_equal
 
 from src.outage_bundle import (
     ALERTS,
+    BUNDLE_FILES,
+    deliver_reports,
+    write_manifest,
     INPUTS,
     MANIFEST,
     OBSERVATIONS,
@@ -88,8 +91,71 @@ class BundleTest(unittest.TestCase):
             load_updates(self.bundle, 550, self.time)
 
 
+class DeliveryTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.destination = self.root / "dashboard"
+        self.destination.mkdir()
+        for file in BUNDLE_FILES:
+            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / file).write_bytes(file.name.encode())
+        write_manifest(self.root, 631, 3106)
+        manifest = json.loads((self.root / MANIFEST).read_text())
+        manifest["sha256"] = {
+            file.name: manifest["sha256"][file.as_posix()] for file in (ALERTS, UPDATES)
+        }
+        (self.destination / MANIFEST.name).write_text(json.dumps(manifest))
+
+    def test_delivery_matches_both_manifests_and_is_repeatable(self):
+        manifests = [self.root / MANIFEST, self.destination / MANIFEST.name]
+        old = [file.read_bytes() for file in manifests]
+        deliver_reports(self.root, self.destination)
+        target = self.destination / UPDATES.name
+        stamp = target.stat().st_mtime_ns
+        deliver_reports(self.root, self.destination)
+        self.assertEqual(stamp, target.stat().st_mtime_ns)
+        self.assertEqual(old, [file.read_bytes() for file in manifests])
+        for file in (ALERTS, UPDATES):
+            self.assertEqual(_hash(self.root / file), _hash(self.destination / file.name))
+
+    def test_changed_source_stops_before_delivery(self):
+        (self.root / UPDATES).write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, UPDATES.name):
+            deliver_reports(self.root, self.destination)
+        self.assertFalse((self.destination / ALERTS.name).exists())
+
+    def test_changed_destination_stops_before_delivery(self):
+        (self.destination / UPDATES.name).write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, UPDATES.name):
+            deliver_reports(self.root, self.destination)
+        self.assertFalse((self.destination / ALERTS.name).exists())
+
+    def test_manifest_disagreement_stops_before_delivery(self):
+        target = self.destination / MANIFEST.name
+        manifest = json.loads(target.read_text())
+        manifest["sha256"][UPDATES.name] = "0" * 64
+        target.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, UPDATES.name):
+            deliver_reports(self.root, self.destination)
+        self.assertFalse((self.destination / ALERTS.name).exists())
+
+
 @unittest.skipUnless((ROOT / INPUTS).is_file(), "Нет локальной выгрузки Dashboard")
 class CombinedHistoryTest(unittest.TestCase):
+    def test_independent_snapshot_excludes_september_events(self):
+        october = datetime(2014, 10, 1)
+        for at in (october, datetime(2014, 10, 24, 1), datetime(2014, 12, 1)):
+            with self.subTest(at=at):
+                rows = load_updates(ROOT, None, at, independent=True)
+                full = load_updates(ROOT, None, at)
+                self.assertGreater(full.height, rows.height)
+                assert_frame_equal(rows, full.filter(pl.col("alert_time") >= october))
+                self.assertTrue((rows["as_of_time"] <= at).all())
+        first = rows.filter(pl.col("as_of_time") == pl.col("alert_time"))
+        self.assertEqual((first.height, first["is_high_priority"].sum()), (400, 81))
+
     def test_recalculate_all(self):
         self.assertEqual(verify_predictions(ROOT), 3106)
         for file in (INPUTS, OBSERVATIONS, ALERTS, UPDATES):

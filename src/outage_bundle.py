@@ -3,8 +3,10 @@
 import argparse
 import hashlib
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import polars as pl
 from polars.testing import assert_frame_equal
@@ -70,7 +72,9 @@ def verify_bundle(path, files=BUNDLE_FILES):
     return info
 
 
-def load_updates(path: Path, station_id: int | None, as_of_time: datetime) -> pl.DataFrame:
+def load_updates(
+    path: Path, station_id: int | None, as_of_time: datetime, *, independent: bool = False
+) -> pl.DataFrame:
     """Вернуть только срезы, доступные к выбранному времени на станции или во всей сети."""
     path = Path(path)
     # Явный путь к таблице допустим только внутри data/processed комплекта.
@@ -83,6 +87,8 @@ def load_updates(path: Path, station_id: int | None, as_of_time: datetime) -> pl
     if set(data.collect_schema().names()) != set(FIELDS):
         raise ValueError("Неверный состав полей истории")
     data = data.filter(pl.col("as_of_time") <= as_of_time)
+    if independent:
+        data = data.filter(pl.col("alert_time") >= datetime(2014, 10, 1))
     if station_id is not None:
         data = data.filter(pl.col("station_id") == station_id)
     rows = data.sort(UPDATE_KEYS).collect()
@@ -132,14 +138,57 @@ def verify_predictions(path):
     return updates.height
 
 
+def deliver_reports(path: Path, destination: Path):
+    """Передать таблицы, сверив комплект №5 и зафиксированный манифест приложения."""
+    source = verify_bundle(path)
+    reports = (ALERTS, UPDATES)
+    manifest_path = destination / MANIFEST.name
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    hashes = manifest["sha256"]
+    if set(hashes) != {report.name for report in reports}:
+        raise ValueError(f"{manifest_path}: ожидаются имена двух таблиц приложения")
+    for field in ("model_version", "events", "updates"):
+        if source[field] != manifest.get(field):
+            raise ValueError(f"{manifest_path}: не совпало поле {field}")
+
+    # Проверяем весь комплект до установки первой таблицы.
+    with TemporaryDirectory(dir=destination) as folder:
+        staged = Path(folder)
+        for report in reports:
+            name = report.name
+            if hashes[name] != source["sha256"][report.as_posix()]:
+                raise ValueError(f"{name}: различаются SHA-256 в манифестах")
+            target = destination / name
+            if target.exists():
+                if _hash(target) != hashes[name]:
+                    raise ValueError(f"{target}: неверная SHA-256")
+                continue
+            shutil.copyfile(path / report, staged / name)
+            if _hash(staged / name) != hashes[name]:
+                raise ValueError(f"{name}: неверная SHA-256 скопированной таблицы")
+        for file in staged.iterdir():
+            try:
+                (destination / file.name).hardlink_to(file)
+            except FileExistsError:
+                # Параллельная передача могла первой установить проверенную копию.
+                pass
+        for report in reports:
+            if _hash(destination / report.name) != hashes[report.name]:
+                raise ValueError(f"{destination / report.name}: неверная SHA-256 после передачи")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, default=ROOT, help="Корень комплекта Dashboard")
     parser.add_argument("--refresh", action="store_true", help="Заново выгрузить прогнозы")
+    parser.add_argument("--dashboard-dir", type=Path, help="Каталог отчётов с манифестом приложения")
     args = parser.parse_args()
     try:
         if args.refresh:
             refresh(args.bundle)
         print("Сверены первые сигналы и история. Всего срезов", verify_predictions(args.bundle))
-    except (FileNotFoundError, ValueError) as error:
+        if args.dashboard_dir:
+            deliver_reports(args.bundle, args.dashboard_dir)
+            print("Сверены SHA-256 двух таблиц в", args.dashboard_dir)
+    except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")
