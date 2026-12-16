@@ -40,4 +40,11 @@ data/processed/
 
 # OS files
 .DS_Store
-Thumbs.db
+Thumbs.db.ruff_cache/
+*.py[cod]
+!/models/outages/
+!/models/user_clustering/
+!/tower_load/*.parquet
+!/data/raw/
+data/raw/*
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/
