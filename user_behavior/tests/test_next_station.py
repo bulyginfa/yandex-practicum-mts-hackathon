@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 
+import pandas as pd
 import polars as pl
 
 
@@ -9,6 +10,45 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.next_station import NextStationPredictor
+
+
+def check_station_ids(predictor):
+    # У нового абонента нет истории. Неизвестный лаг не должен попасть в Top-3
+    row = dict.fromkeys(predictor.feature_columns)
+    row.update(user_id="unknown", station_id=452, station_lag_1=None)
+    known = set(predictor.station_mapping["station_id"].to_list())
+    checks = {}
+    for method in ("predict_one", "predict"):
+        def predict(values):
+            if method == "predict_one":
+                return predictor.predict_one(values)["top3_stations"]
+            return predictor.predict(pl.DataFrame([values]))["top3_stations"].to_list()[0]
+
+        candidates = predict(row)
+        checks[f"{method}, пустой лаг"] = (
+            1 <= len(candidates) <= 3
+            and len(candidates) == len(set(candidates))
+            and set(candidates) <= known
+        )
+        for field in ["station_id", *(f"station_lag_{i}" for i in predictor.recent_lags)]:
+            for value in (3043, 452.9):
+                name = f"{method}, отклонено {field}={value}"
+                try:
+                    predict({**row, field: value})
+                except ValueError as error:
+                    checks[name] = field in str(error)
+                else:
+                    checks[name] = False
+    # В pandas столбцы из одних None не имеют числового типа
+    frame = pd.DataFrame([row])
+    expected = predictor.predict_one(row)["top3_stations"]
+    checks["predict_one, пустые координаты и история в pandas"] = (
+        predictor.predict_one(frame)["top3_stations"] == expected
+    )
+    checks["predict, пустые координаты и история в pandas"] = (
+        predictor.predict(frame)["top3_stations"].to_list() == [expected]
+    )
+    return checks
 
 
 def main():
@@ -196,6 +236,8 @@ def main():
             rows_match and top3_match
         )
     }
+
+    checks.update(check_station_ids(predictor))
 
     # Вывела результаты проверок
     print()

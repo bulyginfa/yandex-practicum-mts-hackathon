@@ -103,40 +103,30 @@ class NextStationPredictor:
             ]
         ]
 
+        # Приведение к целому отбрасывает дробную часть, поэтому проверяем исходные ID
+        known = self.station_mapping["station_id"]
+        for column in station_columns:
+            values = data[column].drop_nulls()
+            if column == "station_id" and len(values) != data.height:
+                raise ValueError("Текущая станция должна быть известна")
+            if values.is_empty():
+                continue
+            if not values.dtype.is_numeric() or (values != values.floor()).any():
+                raise ValueError(f"{column}: ожидается целочисленный ID станции")
+            ids = values.cast(self.station_dtype, strict=False)
+            if ids.null_count() or not ids.is_in(known.implode()).all():
+                raise ValueError(f"{column}: станция отсутствует в справочнике")
+
         data = data.with_columns(
             pl.col("user_id").cast(pl.String),
-
-            *[
-                pl.col(column).cast(self.station_dtype)
-                for column in station_columns
-            ]
+            # Пустые столбцы pandas могут стать строковыми. Для расстояния нужны числа или null
+            pl.col("latitude", "longitude").cast(pl.Float64),
+            pl.col(station_columns).cast(self.station_dtype)
         )
-
-        # Проверила наличие текущей станции
-        if data["station_id"].null_count() > 0:
-            raise ValueError(
-                "Текущая станция должна быть известна"
-            )
 
         if data["user_id"].null_count() > 0:
             raise ValueError(
                 "Идентификатор пользователя должен быть известен"
-            )
-
-        # Проверила наличие станций в справочнике
-        unknown_stations = (
-            data.select("station_id")
-            .unique()
-            .join(
-                self.station_mapping.select("station_id"),
-                on="station_id",
-                how="anti"
-            )
-        )
-
-        if unknown_stations.height > 0:
-            raise ValueError(
-                "Текущая станция отсутствует в справочнике"
             )
 
         # Присвоила идентификаторы в исходном порядке

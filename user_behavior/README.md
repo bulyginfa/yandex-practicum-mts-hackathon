@@ -49,6 +49,17 @@
 
 При формировании исторических признаков учитывала только доступную на момент прогнозирования информацию
 
+### Готовые модели и пример повторного обучения
+
+В разделах 4 и 5 приведены метрики готовых весов из `models/`. Им соответствуют CSV и JSON в `reports/`. Сохранённые выводы ноутбуков 06–08 показывают отдельный запуск после упорядочивания строк перед выборкой. При одинаковом seed 42 порядок строк влияет на состав выборки, поэтому после переобучения изменились модели и прогнозы.
+
+| Вариант | Деревья для длительности | MAE, мин | RMSE, мин | Деревья для станции | Top-1 | Top-3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Готовые модели из Git | 533 | 27,8406 | 48,0897 | 48 | 64,93% | 82,00% |
+| Повторное обучение в 06–07 и оценка в 08 | 439 | 27,9547 | 47,7632 | 167 | 64,72% | 82,09% |
+
+Оба варианта оценены за октябрь и ноябрь 2014 года. При запуске 08 сразу после 01–04 с готовыми весами ориентируйтесь на первую строку.
+
 ## 4. Прогнозирование длительности сессии
 
 Разработала регрессионную модель CatBoost v2
@@ -104,6 +115,8 @@
 - Accuracy при смене станции - 8,29%
 - Top-3 Accuracy при смене станции - 49,36%
 - Среднее количество кандидатов - 9,31
+
+На 633 457 фактических сменах станции метод любимых станций точнее по Top-1 (20,98% против 8,29% у модели). По Top-3 модель точнее (49,36% против 45,08%). Факт смены становится известен после прогноза и используется только для анализа ошибок.
 
 ## 6. Структура проекта
 
@@ -267,6 +280,8 @@ print(predictions.head())
 
 ## 10. Тестирование
 
+Сначала подготовьте полные эталонные прогнозы по инструкции в конце файла. Скрипт классификации дополнительно выполняет 24 проверки текущей станции, лагов и обработки пустых координат в pandas.
+
 Проверка регрессионной модели:
 
 ```powershell
@@ -285,7 +300,7 @@ python tests/test_next_station.py
 python tests/test_user_behavior_predictor.py
 ```
 
-Результаты тестирования модулей:
+Результаты исходных 49 проверок до добавления проверок ID станций
 
 - Регрессия - 10 из 10 проверок
 - Классификация - 18 из 18 проверок
@@ -336,31 +351,35 @@ python tests/test_user_behavior_predictor.py
 НИЯУ МИФИ
 
 Направление - науки о данных и искусственный интеллект
-## Repository distribution
 
-The final trained models, statistical baselines, candidate tables,
-station mapping and feature configuration are included in this repository.
+## Подготовка окружения и данных
 
-The duration prediction model is stored using Git LFS.
+Из корня свежего клона с установленным Git LFS выполните команды ниже. Используйте отдельное окружение Python 3.12.
 
-After cloning the repository, run:
+```bash
+git lfs install
+git lfs pull
+git lfs fsck
+cd user_behavior
+python -m pip install -r requirements.txt
+python -m pip check
+python -m ipykernel install --sys-prefix --name behavior
+```
 
-    git lfs install
-    git lfs pull
-    cd user_behavior
+В Windows дополнительно проверьте установку командой `python -m pip show pywinpty`. Положите исходный архив в `data/raw/Shanghai-Telcome-Six-Months-DataSet.zip`. Запускайте ноутбуки в ядре `behavior` с первой ячейки, каждый в отдельном процессе. Пример для первой книги в Bash
 
-Python version: 3.12.10
+```bash
+python -m jupyter nbconvert --execute --to notebook --ExecutePreprocessor.kernel_name=behavior --ExecutePreprocessor.timeout=-1 --output-dir=executed notebooks/01*.ipynb
+```
 
-Install dependencies:
+### Проверка готовых моделей
 
-    python -m pip install -r requirements.txt
+Выполните 01, 02, 03, 04 и сразу 08. В репозитории есть веса, конфигурации, статистические таблицы и CSV валидации. Ноутбук 04 создаёт в `data/processed/` файлы `session_duration_dataset.parquet` и `next_station_dataset.parquet`, а 08 сохраняет полные прогнозы в `reports/predictions/`. Затем выполните три команды из раздела 10. Для тестов нужны оба полных файла одной версии с признаками и весами.
 
-Raw datasets, large processed datasets, intermediate model versions
-and reference test predictions are distributed separately through
-the shared project archive.
+### Повторное обучение
 
-Full notebook reproduction and reference-based integration tests
-require these additional artifacts.
+В отдельном чистом клоне повторите подготовку окружения и выполните 01–08 по порядку. Книги 05–07 перезаписывают статистику и веса. Для сравнения двух запусков используйте одинаковый ZIP, версии библиотек и seed 42. Сверьте число строк и SHA-256 ключей в выводах 06 и 07, затем полные прогнозы и метрики 08. Повторите тесты из раздела 10.
 
-The prediction modules accept prepared input features.
-Raw event preprocessing for real-time inference is not included.
+### Передача в дашборд
+
+После сверки полных прогнозов с CSV и JSON ноутбук 08 формирует `reports/predictions/dashboard/`. Перенесите содержимое этого каталога в `dashboard/reports/` с сохранением структуры. В комплект входят `user_behavior_final_summary.json`, `predictions/duration_test_predictions.parquet` и `predictions/station_test_predictions.parquet` по 100 строк. Передавайте все три файла из одного запуска.
