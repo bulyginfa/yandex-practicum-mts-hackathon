@@ -1,0 +1,39 @@
+﻿# Virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datasets
+data/raw/
+data/interim/
+data/processed/*
+!data/processed/station_mapping.parquet
+!data/processed/user_behavior_features.json
+*.zip
+
+# Intermediate models
+models/duration/catboost_v1.cbm
+models/duration/catboost_v2.cbm
+catboost_info/
+
+# Large prediction artifacts
+reports/predictions/
+
+# IDE
+.vscode/
+
+# Environment variables
+.env
+.env.*
+*.pem
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
