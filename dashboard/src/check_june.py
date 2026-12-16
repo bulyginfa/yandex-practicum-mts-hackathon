@@ -40,7 +40,7 @@ def score(pairs, model):
     result = pairs.loc[usable].copy()
     result["if_score"] = -model.decision_function(np.log1p(result[["distance_km", "gap_seconds"]]))
     result["if_flag"] = result.if_score.gt(0)
-    result["rule_flag"] = result.distance_km.ge(10) & result.gap_seconds.le(30)
+    result["rule_flag"] = result.distance_km.ge(10) & result.gap_seconds.between(0, 30, inclusive="right")
     return result
 
 

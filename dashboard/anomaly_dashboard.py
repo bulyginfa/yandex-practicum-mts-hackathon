@@ -4,10 +4,14 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Аномалии переходов", layout="wide")
-st.title("Нетипичные переходы между вышками")
+st.title("Нетипичные переходы по расстоянию и паузе")
+st.caption("Отдельных проверок редких маршрутов, частых переключений и длительности сессий пока нет. "
+           "Например, переход на 50 км за 60 секунд пропускают оба метода.")
+st.info("Июнь покрыт не полностью. Часть стартов 15 и 30 июня попала в следующие файлы "
+        "и не вошла в соответствующие срезы. Показаны частоты сигналов. Без разметки точность неизвестна.")
 source = Path(__file__).resolve().parent / "reports/anomalies/june_holdout_scores.parquet"
 if not source.exists():
-    st.error("Сначала запустите src/fit_anomalies.py из корня проекта.")
+    st.error("Сначала запустите src/fit_anomalies.py из dashboard/ после подготовки пар по README_anomalies.md.")
     st.stop()
 
 

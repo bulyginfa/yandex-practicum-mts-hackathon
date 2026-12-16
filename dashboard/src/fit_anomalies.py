@@ -20,7 +20,7 @@ def main():
     later = p.loc[~early].copy()
     later["if_score"] = -model.decision_function(features.loc[~early])
     later["if_flag"] = later.if_score.gt(0)
-    later["rule_flag"] = later.distance_km.ge(10) & later.gap_seconds.le(30)
+    later["rule_flag"] = later.distance_km.ge(10) & later.gap_seconds.between(0, 30, inclusive="right")
     later.to_parquet(folder / "june_holdout_scores.parquet", index=False)
     target = Path("models/anomaly")
     target.mkdir(parents=True, exist_ok=True)

@@ -12,6 +12,8 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
 STEP = timedelta(minutes=30)
+TEST_START = datetime(2014, 10, 1)
+TEST_END = datetime(2014, 12, 1) - STEP
 DEFAULT_AT = datetime(2014, 10, 24, 1)
 ACTIVE = ("open", "long_observed")
 STATUS = {
@@ -52,7 +54,7 @@ STYLE = """
 def snapshot(updates: pl.DataFrame, at: datetime) -> pl.DataFrame:
     """Выбрать доступную историю до построения списков, сортировки и графиков."""
     return updates.filter(
-        (pl.col("as_of_time") <= at) & (pl.col("alert_time") <= at)
+        (pl.col("as_of_time") <= at) & pl.col("alert_time").is_between(TEST_START, at)
     ).sort("as_of_time")
 
 
@@ -217,9 +219,9 @@ def controls():
         )
         station = int(st.query_params.get("station", "753"))
         if (
-            start.year != 2014
+            start.tzinfo
+            or not TEST_START <= start <= TEST_END
             or station < 0
-            or start.tzinfo
             or start.minute % 30
             or start.second
             or start.microsecond
@@ -227,7 +229,7 @@ def controls():
             raise ValueError
     except ValueError:
         st.warning(
-            "Укажите номер станции и время с шагом 30 минут. Открыт исходный срез."
+            "Укажите номер станции и время с 01.10.2014 по 30.11.2014 с шагом 30 минут. Открыт исходный срез."
         )
         start, station = DEFAULT_AT, 753
     state = st.session_state
@@ -241,8 +243,8 @@ def controls():
         key="day",
         format="DD.MM.YYYY",
         required=True,
-        min_value=datetime(2014, 1, 1),
-        max_value=datetime(2014, 12, 31),
+        min_value=TEST_START,
+        max_value=TEST_END,
     )
     clock.time_input("Время", key="clock", step=STEP, required=True)
     at = datetime.combine(state.day, state.clock)
@@ -252,7 +254,7 @@ def controls():
         on_click=move,
         args=(-1,),
         width="stretch",
-        disabled=(at - STEP).year != 2014,
+        disabled=at <= TEST_START,
     )
     forward.button(
         "30 мин →",
@@ -260,7 +262,7 @@ def controls():
         on_click=move,
         args=(1,),
         width="stretch",
-        disabled=(at + STEP).year != 2014,
+        disabled=at >= TEST_END,
     )
     priority = level.selectbox(
         "Приоритет", ["Все", "Высокий", "Обычный"], key="priority"
@@ -272,9 +274,12 @@ def read_history(folder: Path) -> pl.DataFrame:
     """Проверить выгрузку и прочитать готовые срезы без загрузки моделей."""
     path = folder / "outage_updates.parquet"
     manifest = json.loads((folder / "outage_manifest.json").read_text(encoding="utf-8"))
+    alerts = folder / "outage_alerts.parquet"
+    if hashlib.sha256(alerts.read_bytes()).hexdigest() != manifest["sha256"][alerts.name]:
+        raise ValueError("Контрольная сумма первичных сигналов не совпадает.")
     content = path.read_bytes()
     if hashlib.sha256(content).hexdigest() != manifest["sha256"][path.name]:
-        raise ValueError("Контрольная сумма истории не совпадает. Распакуйте комплект заново.")
+        raise ValueError("Контрольная сумма истории не совпадает.")
     history = pl.read_parquet(content)
     if history.height != manifest["updates"] or not (
         history["model_version"] == manifest["model_version"]
@@ -287,14 +292,14 @@ def render_outage_panel(bundle: Path = ROOT / "reports" / "outages") -> None:
     st.html(STYLE)
     st.markdown(
         '<div class="outage-head"><b>МТС</b> Перерывы в работе станций'
-        "<small>История подключений &nbsp; / &nbsp; 2014</small></div>",
+        "<small>Независимая проверка · 01.10–30.11.2014</small></div>",
         unsafe_allow_html=True,
     )
     at, station, site, priority, signal = controls()
     try:
         history = snapshot(read_history(bundle), at)
     except (OSError, KeyError, ValueError, pl.exceptions.PolarsError) as error:
-        st.error(f"Проверьте файлы в dashboard/reports/outages/. {error}")
+        st.error(f"Восстановите комплект dashboard/reports/outages/ по README_outages.md. {error}")
         return
     latest = history.unique(["station_id", "alert_time"], keep="last")
     if priority != "Все":

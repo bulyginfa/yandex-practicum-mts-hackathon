@@ -21,5 +21,10 @@
         "weekend_session_ratio"
     ],
     "sklearn_version": "1.10.0",
-    "pca_explained_variance": 0.6026844876891269
+    "pca_explained_variance": 0.6026844876891269,
+    "cluster_names": {
+        "-1": "Недостаточно данных",
+        "1": "Низкая активность",
+        "0": "Высокая активность"
+    }
 }
