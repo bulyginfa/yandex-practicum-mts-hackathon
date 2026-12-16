@@ -1,0 +1,31 @@
+{
+    "source_sessions": 6950877,
+    "used_sessions": 6950877,
+    "source_users": 9739,
+    "users": 9739,
+    "clustering_features": [
+        "active_days",
+        "sessions_per_active_day",
+        "mean_duration_min",
+        "median_duration_min",
+        "unique_stations",
+        "station_change_ratio",
+        "mean_transition_km",
+        "night_session_ratio",
+        "weekend_session_ratio"
+    ],
+    "null_counts": {
+        "active_days": 0,
+        "sessions_per_active_day": 0,
+        "mean_duration_min": 0,
+        "median_duration_min": 0,
+        "unique_stations": 0,
+        "station_change_ratio": 627,
+        "mean_transition_km": 627,
+        "night_session_ratio": 0,
+        "weekend_session_ratio": 0
+    },
+    "users_without_valid_transitions": 627,
+    "users_without_known_stations": 121,
+    "station_match_ratio": 0.8969937174834197
+}
