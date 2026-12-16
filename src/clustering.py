@@ -47,11 +47,19 @@ MODEL_DIR = ROOT / "models" / "user_clustering"
 
 MODEL_PATH = MODEL_DIR / "clustering_model.joblib"
 N_CLUSTERS = 2
-CLUSTER_NAMES = {
-    -1: "Недостаточно данных",
-    0: "Высокая активность",
-    1: "Низкая активность",
-}
+
+
+def names_by_activity(active_days, labels):
+    """Определяем названия по медианам активных дней обучающей выборки."""
+    medians = active_days.groupby(labels).median().sort_values()
+    if len(medians) != N_CLUSTERS or medians.iloc[0] == medians.iloc[1]:
+        raise ValueError("Для названий групп нужны две различные медианы активных дней")
+    return {
+        -1: "Недостаточно данных",
+        int(medians.index[0]): "Низкая активность",
+        int(medians.index[1]): "Высокая активность",
+    }
+
 
 def create_pipeline():
     """Создание пайплайна кластеризации."""
@@ -133,9 +141,9 @@ def predict_clusters(df, model_path=MODEL_PATH):
     )
 
     result["cluster_name"] = (
-        result["cluster"].map(CLUSTER_NAMES)
+        result["cluster"].map(model.cluster_names_)
     )
-    
+
     return result
 
 
@@ -169,6 +177,8 @@ def main():
 
     labels = pipeline.predict(X)
 
+    pipeline.cluster_names_ = names_by_activity(X["active_days"], labels)
+
     X_scaled = pipeline[:-1].transform(X)
 
     train_df["cluster"] = labels
@@ -176,6 +186,7 @@ def main():
     metrics = {
         "algorithm": "KMeans",
         "n_clusters": N_CLUSTERS,
+        "cluster_names": pipeline.cluster_names_,
         "random_state": RANDOM_STATE,
         "total_users": len(df),
         "clustered_users": len(train_df),
@@ -276,6 +287,9 @@ def main():
         0, "users", cluster_sizes
     )
 
+    for profile in (profile_mean, profile_median):
+        profile.insert(0, "cluster_name", profile.index.map(pipeline.cluster_names_))
+
     profile_mean.to_csv(
         REPORT_DIR / "cluster_profiles_mean.csv"
     )
@@ -285,10 +299,10 @@ def main():
     )
 
     print("\nСредние характеристики кластеров:")
-    print(profile_mean.T.round(4).to_string())
+    print(profile_mean.round(4).T.to_string())
 
     print("\nМедианные характеристики кластеров:")
-    print(profile_median.T.round(4).to_string())
+    print(profile_median.round(4).T.to_string())
 
     print("\n6. PCA-визуализация...")
 

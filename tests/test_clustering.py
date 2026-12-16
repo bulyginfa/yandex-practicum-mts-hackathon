@@ -1,4 +1,5 @@
 
+import hashlib
 import sys
 import unittest
 from pathlib import Path
@@ -13,10 +14,10 @@ sys.path.insert(0, str(ROOT))
 
 from src.clustering import (
     predict_clusters,
+    names_by_activity,
     get_valid_mask,
     FEATURE_COLUMNS,
     MODEL_PATH,
-    CLUSTER_NAMES,
 )
 
 
@@ -93,16 +94,23 @@ class TestClustering(unittest.TestCase):
         )
 
     def test_08_cluster_names(self):
-        expected = (
-            self.predictions["cluster"]
-            .map(CLUSTER_NAMES)
-        )
+        assigned = self.predictions.loc[self.valid_mask]
+        medians = self.df.loc[self.valid_mask, "active_days"].groupby(
+            assigned["cluster_name"]
+        ).median()
+        self.assertGreater(medians["Высокая активность"], medians["Низкая активность"])
+        # Перестановка номеров KMeans должна сохранять смысл профилей.
+        for low_id, high_id in ((0, 1), (1, 0)):
+            names = names_by_activity(
+                pd.Series([5, 7, 100, 114]), [low_id, low_id, high_id, high_id]
+            )
+            self.assertEqual(names[low_id], "Низкая активность")
+            self.assertEqual(names[high_id], "Высокая активность")
+        with self.assertRaises(ValueError):
+            names_by_activity(pd.Series([6, 6]), [0, 1])
 
-        pd.testing.assert_series_equal(
-            self.predictions["cluster_name"],
-            expected,
-            check_names=False,
-        )
+        unassigned = self.predictions.loc[~self.valid_mask, "cluster_name"]
+        self.assertTrue(unassigned.eq("Недостаточно данных").all())
 
     def test_09_single_prediction(self):
         sample = (
@@ -144,16 +152,14 @@ class TestClustering(unittest.TestCase):
 
         self.assertTrue(result.empty)
 
-    def test_12_saved_predictions(self):
-        saved = pd.read_parquet(
-            DATA_DIR / "user_clusters.parquet"
+    def test_12_reference_predictions(self):
+        columns = ["user_id", "cluster", "cluster_status", "cluster_name"]
+        csv = self.predictions.sort_values("user_id").to_csv(
+            index=False, columns=columns, lineterminator="\n"
         )
-
-        pd.testing.assert_frame_equal(
-            saved.reset_index(drop=True),
-            self.predictions.reset_index(drop=True),
-            check_dtype=False,
-        )
+        digest = hashlib.sha256(csv.encode("utf-8")).hexdigest()
+        reference = ROOT / "tests" / "fixtures" / "assignments-7f1992e.sha256"
+        self.assertEqual(digest, reference.read_text().strip())
 
     def test_13_reproducibility(self):
         X = self.df.loc[

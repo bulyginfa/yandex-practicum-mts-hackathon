@@ -7,6 +7,7 @@ import polars as pl
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "processed"
+REPORT_DIR = ROOT / "reports" / "user_clustering"
 
 
 def build_user_features():
@@ -118,7 +119,7 @@ def build_user_features():
         .over("user_id").alias("prev_max_end"),
     )
 
-    # Используем только однозначные переходы
+    # Сравниваем соседей по старту после окончания всех предыдущих сессий
     sessions = sessions.with_columns(
         (
             pl.col("station_id").is_not_null()
@@ -286,8 +287,9 @@ def build_user_features():
         DATA_DIR / "user_features.parquet"
     )
 
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
     with open(
-        DATA_DIR / "clustering_feature_quality.json",
+        REPORT_DIR / "clustering_feature_quality.json",
         "w",
         encoding="utf-8",
     ) as file:
@@ -305,7 +307,7 @@ def build_user_features():
 
     print("\nГотово!")
     print("Сохранено: user_features.parquet")
-    print("Сохранено: clustering_feature_quality.json")
+    print(f"Сохранено: {REPORT_DIR / 'clustering_feature_quality.json'}")
 
 
 if __name__ == "__main__":
