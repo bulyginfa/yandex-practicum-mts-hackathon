@@ -1,0 +1,43 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datasets
+data/raw/
+data/interim/
+data/processed/
+*.parquet
+*.zip
+
+# Model artifacts
+/models/*
+!/models/tower_load/
+
+/models/tower_load/*
+!/models/tower_load/README.md
+!/models/tower_load/lightgbm_tower_load.txt
+!/models/tower_load/model_metadata.json
+!/models/tower_load/feature_config.json
+!/models/tower_load/metrics.json
+!/models/tower_load/validation_comparison.csv
+
+# IDE
+.vscode/
+.idea/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
