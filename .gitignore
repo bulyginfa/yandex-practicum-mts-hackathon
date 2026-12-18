@@ -1,8 +1,8 @@
-# Virtual environment
+# Виртуальные окружения
 .venv/
 venv/
 
-# Python cache
+# Кэш Python
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -10,14 +10,14 @@ __pycache__/
 # Jupyter
 .ipynb_checkpoints/
 
-# Datasets
-data/raw/
-data/interim/
-data/processed/
+# Данные
+/data/raw/*
+/data/interim/
+/data/processed/
 *.parquet
 *.zip
 
-# Model artifacts
+# Модели
 /models/*
 !/models/tower_load/
 
@@ -33,18 +33,49 @@ data/processed/
 .vscode/
 .idea/
 
-# Environment variables
+# Переменные окружения
 .env
 .env.*
 !.env.example
 
-# OS files
+# Системные файлы
 .DS_Store
-Thumbs.db.ruff_cache/
+Thumbs.db
+.ruff_cache/
 *.py[cod]
+executed/
+catboost_info/
+
+# Готовые модели и примеры закрытой поставки
 !/models/outage/
+/models/outage/*
+!/models/outage/outage_model.cbm
+!/models/outage/outage_hazard.cbm
+!/models/outage/outage_classifier.cbm
+!/models/outage/outage_alert_config.json
+!/models/outage/outage_model_config.json
 !/models/user_clustering/
-!/tower_load/*.parquet
-!/data/raw/
-data/raw/*
+/models/user_clustering/*
+!/models/user_clustering/clustering_model.joblib
+!/tower_load/train_load_30m.parquet
+!/tower_load/val_load_30m.parquet
+!/tower_load/test_load_30m.parquet
+!/tower_load/network_event_gaps.parquet
+!/tower_load/station_mapping.parquet
 !/data/raw/Shanghai-Telcome-Six-Months-DataSet/
+/data/raw/Shanghai-Telcome-Six-Months-DataSet/*
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_*.xlsx
+!/dashboard/examples/tower_load_demo.parquet
+!/dashboard/reports/anomalies/june_holdout_scores.parquet
+!/dashboard/reports/outages/outage_alerts.parquet
+!/dashboard/reports/outages/outage_updates.parquet
+!/dashboard/reports/predictions/duration_test_predictions.parquet
+!/dashboard/reports/predictions/station_test_predictions.parquet
+!/user_behavior/models/baseline/personal_transitions.parquet
+!/user_behavior/models/baseline/station_transitions.parquet
+!/user_behavior/models/baseline/user_duration_stats.parquet
+!/user_behavior/models/baseline/user_station_top3.parquet
+!/user_behavior/models/baseline/user_time_stats.parquet
+!/user_behavior/models/next_station/favorite_candidates.parquet
+!/user_behavior/models/next_station/general_candidates.parquet
+!/user_behavior/models/next_station/personal_candidates.parquet

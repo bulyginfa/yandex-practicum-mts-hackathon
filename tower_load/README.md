@@ -28,6 +28,4 @@
 - Интервалы в `network_event_gaps.parquet` не являются подтвержденными авариями сети.
 - Часовой пояс в данных явно не задан.
 
-Моя модель, ноутбуки и подробная документация:
-
-[https://github.com/bulyginfa/yandex-practicum-mts-hackathon/pull/1](https://github.com/bulyginfa/yandex-practicum-mts-hackathon/pull/1)
+[Модель, ноутбуки и инструкция по расчёту](../models/tower_load/README.md)

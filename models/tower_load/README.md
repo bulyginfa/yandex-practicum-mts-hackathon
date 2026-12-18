@@ -253,17 +253,17 @@ requirements-tower-load.txt
 каждой соответствует свой `station_id`.
 
 Модули нагрузки и кластеризации используют одну копию этих двух файлов.
+Подготовьте среду №2–4 по [общей инструкции](../../README.md).
 Из корня объединённого проекта выполните:
 
 ```bash
-mkdir -p data/processed
-cp user_behavior/data/processed/{sessions_clean,station_mapping}.parquet data/processed/
+python scripts/prepare_integration.py shared
 ```
 
 Запустите `notebooks/tower_load_eda.ipynb`, затем
 `notebooks/tower_load_features.ipynb` и `notebooks/tower_load_modeling.ipynb`.
-Для модуля предупреждений №5 передайте в `tower_load/` справочник из
-`data/processed/` и четыре таблицы из `data/processed/tower_load/`:
+Команда `python scripts/prepare_integration.py history` передаёт в `tower_load/` для №5 справочник из
+`user_behavior/data/processed/` и четыре таблицы из `data/processed/tower_load/`:
 `train_load_30m.parquet`, `val_load_30m.parquet`, `test_load_30m.parquet`
 и `network_event_gaps.parquet`. В трёх выборках нагрузки всего 26 720 928
 уникальных пар станция–получас. При сверке отсортируйте строки по

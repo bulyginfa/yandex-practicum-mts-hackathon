@@ -114,10 +114,7 @@ print(history.select(
 
 Ветка уже содержит [12 файлов сессий Excel](data/raw/Shanghai-Telcome-Six-Months-DataSet/) и [пять таблиц Parquet](tower_load/). [Пути к данным](src/outage_paths.py) заданы относительно корня проекта.
 
-```bash
-git clone --branch feature/Fedor_Bulygin-outage-prediction --single-branch https://github.com/bulyginfa/yandex-practicum-mts-hackathon.git
-cd yandex-practicum-mts-hackathon
-```
+Используйте [инструкцию общей сборки](README.md) для локального клонирования ветки `integration/mts-private` и проверки Git LFS. Для повторного расчёта из ZIP выполните этапы raw, shared и history из той же инструкции до запуска ноутбуков №5.
 
 ### Подготовка данных и обучение из репозитория
 
