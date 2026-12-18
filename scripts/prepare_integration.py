@@ -102,13 +102,22 @@ def mapping(path):
     return expected["station_id"]
 
 
+def session_counts(sessions: pl.LazyFrame) -> tuple[int, int, int]:
+    """Проверить пропуски по самим координатам до копирования данных."""
+    missing = pl.col("latitude").is_null() | pl.col("longitude").is_null()
+    return sessions.select(
+        pl.len(), pl.col("user_id").n_unique(), missing.sum()
+    ).collect().row(0)
+
+
 def shared():
     source = BEHAVIOR / DATA
     mapping(source / MAPPING)
     sessions = source / "sessions_clean.parquet"
-    counts = pl.scan_parquet(sessions).select(pl.len(), pl.col("user_id").n_unique()).collect()
-    if counts.row(0) != (6950877, 9739):
-        raise ValueError(f"{sessions}: неверное число сессий или пользователей")
+    counts = session_counts(pl.scan_parquet(sessions))
+    if counts != (6950877, 9739, 715984):
+        raise ValueError(f"{sessions}: сессии, пользователи, без координат — {counts}")
+    print(f"Сессий {counts[0]}, пользователей {counts[1]}, без координат {counts[2]}")
     deliver([(p, DATA / p.name) for p in (sessions, source / MAPPING)])
 
 

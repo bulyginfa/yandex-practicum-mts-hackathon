@@ -79,3 +79,8 @@ catboost_info/
 !/user_behavior/models/next_station/favorite_candidates.parquet
 !/user_behavior/models/next_station/general_candidates.parquet
 !/user_behavior/models/next_station/personal_candidates.parquet
+
+# Локальные расчёты и протоколы запусков
+/evidence/
+/experiments/
+/user_behavior/experiments/

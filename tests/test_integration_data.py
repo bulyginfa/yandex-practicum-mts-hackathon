@@ -30,6 +30,13 @@ class IntegrationDataTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "lightgbm_tower_load.txt: SHA-256 копии"):
                 integration.load_pairs()
 
+    def test_missing_coordinates_counted_from_values(self):
+        frame = pl.DataFrame({
+            "user_id": ["a", "a", "b"], "latitude": [1., None, 2.],
+            "longitude": [1., 2., None], "has_coordinates": [True] * 3,
+        })
+        self.assertEqual(integration.session_counts(frame.lazy()), (3, 2, 2))
+
     def test_same_id_other_coordinates(self):
         target = self.root / integration.MAPPING
         frame = pl.read_parquet(integration.HISTORY / integration.MAPPING)
