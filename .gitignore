@@ -2,18 +2,39 @@
 .venv/
 venv/
 
-# Кэш Python
+# Кэш Python и инструментов разработки
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.cache/
+.tox/
+.nox/
+
+# Отчёты покрытия и тестирования
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+junit.xml
+test-results/
+playwright-report/
+blob-report/
+**/cypress/screenshots/
+**/cypress/videos/
 
 # Jupyter
 .ipynb_checkpoints/
+executed/
+catboost_info/
 
 # Данные
 /data/raw/*
 /data/interim/
 /data/processed/
+/data/staging/
 *.parquet
 *.zip
 
@@ -33,18 +54,32 @@ __pycache__/
 .vscode/
 .idea/
 
-# Переменные окружения
+# Локальные настройки и секреты
 .env
 .env.*
 !.env.example
+**/.streamlit/secrets.toml
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+
+# Временные файлы и резервные копии
+*.tmp
+*.temp
+*.bak
+*.orig
+*.swp
+*.swo
+*~
+~$*.xlsx
 
 # Системные файлы
 .DS_Store
 Thumbs.db
-.ruff_cache/
-*.py[cod]
-executed/
-catboost_info/
+._*
+Desktop.ini
 
 # Готовые модели и примеры закрытой поставки
 !/models/outage/
@@ -64,10 +99,24 @@ catboost_info/
 !/tower_load/station_mapping.parquet
 !/data/raw/Shanghai-Telcome-Six-Months-DataSet/
 /data/raw/Shanghai-Telcome-Six-Months-DataSet/*
-!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_*.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_6.1~6.15.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_6.16~6.30.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_7.1~7.15.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_7.16~7.31.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_8.1~8.15.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_8.16~8.31.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_9.1~9.15.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_9.16~9.30.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_10.1~10.15.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_10.16~10.31.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_11.1~11.15.xlsx
+!/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_11.16~11.30.xlsx
 !/dashboard/examples/tower_load_demo.parquet
 !/dashboard/examples/station_mapping.parquet
 !/dashboard/reports/anomalies/june_holdout_scores.parquet
+!/dashboard/reports/anomalies/examples.parquet
+!/dashboard/reports/anomalies/changed_flags.parquet
+!/dashboard/reports/anomalies/excluded_train.parquet
 !/dashboard/reports/outages/outage_alerts.parquet
 !/dashboard/reports/outages/outage_updates.parquet
 !/dashboard/reports/predictions/duration_test_predictions.parquet
@@ -82,9 +131,16 @@ catboost_info/
 !/user_behavior/models/next_station/personal_candidates.parquet
 
 # Локальные расчёты и протоколы запусков
+*.log
+*.log.*
+/logs/
+/runs/
+/artifacts/
+/.mts-run/
+/.mts-verify-local/
+/.mts-release-check/
+/.mts-audit-*/
+/.mts-e2e-*/
 /evidence/
 /experiments/
 /user_behavior/experiments/
-!/dashboard/reports/anomalies/examples.parquet
-!/dashboard/reports/anomalies/changed_flags.parquet
-!/dashboard/reports/anomalies/excluded_train.parquet

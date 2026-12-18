@@ -26,8 +26,6 @@ for filename in files:
     print("\nКоличество строк:")
     print(df.select(pl.len()).collect().item())
 
-    print("\nПервые 5 строк:")
-    print(df.head(5).collect())
-
     print("\nКоличество пропусков:")
-    print(df.null_count().collect())
+    for name, count in df.null_count().collect().row(0, named=True).items():
+        print(f"  {name}: {count}")

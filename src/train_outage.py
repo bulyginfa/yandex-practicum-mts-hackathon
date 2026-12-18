@@ -33,7 +33,8 @@ from .outage_prediction import KEYS, SERVICE_COLUMNS, OutagePredictor
 from .outage_timeline import ELAPSED, MINUTES
 
 TARGET = "remaining_minutes"
-FOLDS = pd.to_datetime(["2014-07-16", "2014-08-01", "2014-08-16", "2014-09-01", "2014-10-01"])
+VALIDATION_START = pd.Timestamp("2014-09-01")
+TEST_START = pd.Timestamp("2014-10-01")
 PARAMS = dict(
     learning_rate=0.05, random_seed=42, thread_count=2, verbose=False, allow_writing_files=False
 )
@@ -72,7 +73,7 @@ def prepare_data(source, tower_dir, *, test):
     # Октябрь и ноябрь открываем только после фиксации моделей и порога по сентябрю.
     comparison = ">=" if test else "<"
     data = pd.read_parquet(
-        source / "outage_features.parquet", filters=[("alert_time", comparison, FOLDS[-1])]
+        source / "outage_features.parquet", filters=[("alert_time", comparison, TEST_START)]
     )
     if len(base) != 20 or list(data) != SERVICE_COLUMNS + base + [TARGET]:
         raise ValueError("Нужна исходная таблица из outage_features с 20 признаками")
@@ -81,12 +82,12 @@ def prepare_data(source, tower_dir, *, test):
     data = data.sort_values(["alert_time", "station_id"]).reset_index(drop=True)
     time = data.alert_time
     end = time + pd.to_timedelta((data[TARGET] * 60).round(), unit="s")
-    split = np.select([time < FOLDS[-2], time < FOLDS[-1]], ["train", "val"], default="test")
+    split = np.select([time < VALIDATION_START, time < TEST_START], ["train", "val"], default="test")
     if (
         set(split) != ({"test"} if test else {"train", "val"})
         or (split != data.split).any()
-        or ((split == "train") & (end >= FOLDS[-2])).any()
-        or ((split == "val") & (end >= FOLDS[-1])).any()
+        or ((split == "train") & (end >= VALIDATION_START)).any()
+        or ((split == "val") & (end >= TEST_START)).any()
     ):
         raise ValueError("Разбиение по времени нарушено или исход пересекает границу выборки")
 
@@ -120,19 +121,6 @@ def best_threshold(actual, scores):
     last = np.flatnonzero(np.r_[ordered[1:] != ordered[:-1], True])
     f1 = 2 * hits[last] / (hits[-1] + last + 1)
     return float(ordered[last[f1.argmax()]])
-
-
-def fallback_threshold(data, columns, end):
-    """Риск для старой схемы калибруем на четырёх окнах вне обучения."""
-    labels, scores = [], []
-    for start, stop in zip(FOLDS, FOLDS[1:]):
-        train = data.loc[end < start]
-        valid = data.loc[(data.alert_time >= start) & (end < stop)]
-        boundary = float(train[TARGET].quantile(0.9))
-        model = fit_classifier(train[columns], train[TARGET], boundary)
-        labels.append(valid[TARGET].to_numpy() >= boundary)
-        scores.append(model.predict_proba(valid[columns])[:, 1])
-    return best_threshold(np.concatenate(labels), np.concatenate(scores))
 
 
 def train_models(data, columns, folder, *, weighted=False, blend=False):

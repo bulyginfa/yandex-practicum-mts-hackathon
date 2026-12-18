@@ -176,8 +176,9 @@ def load_alerts(path=DATA_DIR / "outage_alerts.parquet", *, station_id=None, hig
     """Читает готовые предупреждения без загрузки моделей и исходных признаков."""
     if not Path(path).is_file():
         raise FileNotFoundError(
-            f"Нет файла {path}. Получите готовую таблицу у команды "
-            "или выполните python -m src.train_outage."
+            f"Нет файла {path}. Укажите путь к готовой таблице "
+            "dashboard/reports/outages/outage_alerts.parquet. "
+            "Если она отсутствует, см. раздел «Проверка и восстановление» в dashboard/README_outages.md."
         )
     table = pl.scan_parquet(path).select(ALERT_COLUMNS)
     if station_id is not None:
@@ -206,7 +207,9 @@ def export_alerts(input_dir=None, output_dir=DATA_DIR, *, model_dir=MODEL_DIR):
             raise ValueError("Для пересчёта используйте модели из того же комплекта")
         if input_dir is not None:
             raise ValueError(
-                "Для замены исходных данных всего комплекта выполните python -m src.train_outage"
+                "Нельзя заменить входы готового комплекта по отдельности. "
+                "Для выгрузки первых предупреждений укажите новый каталог --output-dir. "
+                "Для пересчёта всего комплекта с сохранёнными весами см. README-outage.md."
             )
         refresh(root)
         return load_alerts(destination / "outage_alerts.parquet")

@@ -240,8 +240,21 @@ class TestOutageAlerts(unittest.TestCase):
             assert_frame_equal(
                 load_alerts(path, high_only=True), actual.filter(pl.col("is_long_alert"))
             )
-            with self.assertRaises(FileNotFoundError):
+            with self.assertRaisesRegex(FileNotFoundError, "README_outages.md") as error:
                 load_alerts(Path(folder) / "missing.parquet")
+            self.assertNotIn("train_outage", str(error.exception))
+
+    def test_existing_bundle_rejects_replacement_inputs(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            destination = root / "data/processed"
+            destination.mkdir(parents=True)
+            manifest = destination / "outage_manifest.json"
+            manifest.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "--output-dir") as error:
+                export_alerts(root / "other", destination, model_dir=root / "models/outage")
+            self.assertNotIn("train_outage", str(error.exception))
+            self.assertEqual(manifest.read_text(), "{}")
 
     def test_export_rejects_features_outside_notebooks(self):
         with TemporaryDirectory() as folder:

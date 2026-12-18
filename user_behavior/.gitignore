@@ -3,7 +3,7 @@
 
 # Python cache
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
 
 # Jupyter
@@ -17,9 +17,10 @@ data/processed/*
 !data/processed/user_behavior_features.json
 *.zip
 
-# Intermediate models
-models/duration/catboost_v1.cbm
-models/duration/catboost_v2.cbm
+# Для прогноза нужны только выбранные модели CatBoost
+/models/**/*.cbm
+!/models/duration/best_duration_model.cbm
+!/models/next_station/station_ranking_model.cbm
 catboost_info/
 
 # Large prediction artifacts
@@ -31,6 +32,7 @@ reports/predictions/
 # Environment variables
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 

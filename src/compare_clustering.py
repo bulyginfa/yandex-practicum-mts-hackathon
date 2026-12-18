@@ -5,10 +5,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from sklearn.cluster import (
-    KMeans,
-    AgglomerativeClustering,
-)
+from sklearn.cluster import AgglomerativeClustering
 from sklearn.mixture import GaussianMixture
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
@@ -133,7 +130,6 @@ def main():
         .to_dict("records")
     )
 
-    # Проверяем иерархическую кластеризацию
     print("\nAgglomerative Clustering...")
 
     for k in range(2, 11):
@@ -159,7 +155,6 @@ def main():
             f"DB={metrics['davies_bouldin']:.4f}"
         )
 
-    # Проверяем вероятностную кластеризацию
     print("\nGaussian Mixture Model...")
 
     for k in range(2, 11):

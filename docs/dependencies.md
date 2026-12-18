@@ -1,8 +1,10 @@
 # Проверенные среды
 
-В таблицах приведены установленные версии из трёх новых сред Python. Названия лицензий получены из полей License-Expression, License и классификаторов пакетов через importlib.metadata. Если поля отсутствовали, проверен текст приложенного файла условий. Совпадение по фрагменту текста отмечено как семейство. Для пакетов с несколькими компонентами нужно учитывать все условия из их поставки.
+В таблицах приведены установленные версии из трёх сред Python на 18 декабря 2026 года. Для установки используйте [инструкцию проекта](../README.md#подготовка). Версии транзитивных зависимостей при новой установке могут отличаться. На странице [дашборда](../dashboard/README_dashboard.md) отдельно указана системная зависимость OpenMP для LightGBM.
 
-Владелец и условия распространения исходного архива Shanghai-Telcome-Six-Months-DataSet.zip по локальным материалам не установлены. Архив в Git не включён. Лицензия на него от имени авторов не назначалась.
+Названия лицензий получены из полей License-Expression, License и классификаторов пакетов через importlib.metadata. Если поля отсутствовали, проверен текст приложенного файла условий. Совпадение по фрагменту текста отмечено как семейство. Для пакетов с несколькими компонентами нужно учитывать все условия из их поставки.
+
+Владелец и условия распространения исходного архива Shanghai-Telcome-Six-Months-DataSet.zip по локальным материалам не установлены. Сам ZIP в Git не включён. В закрытой версии хранятся 12 извлечённых файлов Excel и производные данные с идентификаторами абонентов. Условия распространения этих данных требуют отдельного согласования.
 
 ## Среда 1
 
@@ -192,7 +194,7 @@ Python 3.12.3
 | pexpect | 4.9.0 | ISC license | LICENSE |
 | pillow | 13.0.0 | MIT-CMU | LICENSE |
 | pip | 24.0 | MIT | LICENSE.txt |
-| platformdirs | 4.15.1 | MIT | LICENSE |
+| platformdirs | 4.16.0 | MIT | LICENSE |
 | plotly | 7.2.0 | MIT | LICENSE.txt |
 | polars | 2.2.0 | MIT License | LICENSE |
 | polars-runtime-32 | 2.2.0 | MIT License | LICENSE |
@@ -307,7 +309,7 @@ Python 3.12.3
 | pexpect | 4.9.0 | ISC license | LICENSE |
 | pillow | 13.0.0 | MIT-CMU | LICENSE |
 | pip | 24.0 | MIT | LICENSE.txt |
-| platformdirs | 4.15.1 | MIT | LICENSE |
+| platformdirs | 4.16.0 | MIT | LICENSE |
 | plotly | 7.2.0 | MIT | LICENSE.txt |
 | polars | 2.2.0 | MIT License | LICENSE |
 | polars-runtime-32 | 2.2.0 | MIT License | LICENSE |
@@ -341,7 +343,7 @@ Python 3.12.3
 | tornado | 6.6.2 | Apache-2.0 | LICENSE |
 | traitlets | 5.16.1 | BSD License | LICENSE |
 | truststore | 0.10.5 | MIT | LICENSE |
-| turbohtml | 1.17.3 | MIT | LICENSE |
+| turbohtml | 1.17.4 | MIT | LICENSE |
 | typing_extensions | 4.16.0 | PSF-2.0 | LICENSE |
 | tzdata | 2026.6 | Apache-2.0 | LICENSE |
 | uri-template | 1.3.0 | MIT License | LICENSE |

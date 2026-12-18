@@ -307,7 +307,7 @@ def build_user_features():
 
     print("\nГотово!")
     print("Сохранено: user_features.parquet")
-    print(f"Сохранено: {REPORT_DIR / 'clustering_feature_quality.json'}")
+    print(f"Сохранено: {REPORT_DIR.relative_to(ROOT) / 'clustering_feature_quality.json'}")
 
 
 if __name__ == "__main__":

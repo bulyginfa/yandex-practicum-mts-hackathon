@@ -1,4 +1,4 @@
-"""Проверка полей, связывающих прогноз нагрузки со станцией и временем."""
+"""Проверки страницы прогноза нагрузки."""
 
 import unittest
 from pathlib import Path
@@ -28,6 +28,21 @@ class TowerValidationTests(unittest.TestCase):
         self.assertIn(field, self.app.error[0].value)
         self.assertFalse(self.app.get("plotly_chart"))
         self.assertEqual(len(self.app.dataframe), 1)
+
+    def test_missing_openmp_keeps_metrics(self):
+        original_import = __import__
+
+        def import_without_openmp(name, *args, **kwargs):
+            if name == "lightgbm.basic":
+                raise OSError("libomp.dylib")
+            return original_import(name, *args, **kwargs)
+
+        with patch("builtins.__import__", import_without_openmp):
+            self.app.run()
+        self.assertFalse(self.app.exception)
+        self.assertIn("OpenMP", self.app.error[0].value)
+        self.assertEqual(len(self.app.metric), 2)
+        self.assertFalse(self.app.get("plotly_chart"))
 
     def test_station_and_coordinates(self):
         for station_id in (-1, 0, 3043):

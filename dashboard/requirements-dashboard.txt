@@ -7,3 +7,4 @@ streamlit==1.68.0
 polars==2.2.0
 lightgbm==4.7.0
 plotly==7.2.0
+Pillow==13.0.0

@@ -49,16 +49,16 @@
 
 При формировании исторических признаков учитывала только доступную на момент прогнозирования информацию
 
-### Готовые модели и пример повторного обучения
+### Готовые модели и предыдущий эксперимент
 
-В разделах 4 и 5 приведены метрики готовых весов из `models/`. Им соответствуют CSV и JSON в `reports/`. В текущем сценарии №06 и №07 сравнивают модели на второй половине сентября. Оба запуска №08 оценивают выбранные веса на одинаковых событиях октября и ноября. Отдельно в таблице приведён результат прежнего эксперимента с настройкой по всему сентябрю.
+В разделах 4 и 5 приведены результаты готовых моделей из `models/duration/` и `models/next_station/`. Для их настройки использовали весь сентябрь. В текущем эксперименте №06 и №07 выделяют вторую половину сентября для сравнения с новыми вариантами. Оба запуска №08 оценивают выбранные модели на одинаковых событиях октября и ноября.
 
 | Вариант | Деревья для длительности | MAE, мин | RMSE, мин | Деревья для станции | Top-1 | Top-3 |
 |---|---:|---:|---:|---:|---:|---:|
 | Готовые модели из Git | 533 | 27,8406 | 48,0897 | 48 | 64,93% | 82,00% |
 | Прежний эксперимент с настройкой по всему сентябрю | 439 | 27,9547 | 47,7632 | 167 | 64,72% | 82,09% |
 
-Для проверки №08 ориентируйтесь на первую строку. В таблице смен станции остаются только переходы с типом `Station Change`. На них Top-1 составляет 8,29%.
+Для проверки №08 ориентируйтесь на первую строку и [итоговую сводку](reports/user_behavior_final_summary.json). Подробные результаты приведены для [длительности](reports/duration_final_metrics.csv), [следующей станции](reports/station_final_metrics.csv) и [типов переходов](reports/station_final_transition_metrics.csv). Для оценки смены станции выберите в последней таблице строки `Station Change`. На этих событиях Top-1 модели составляет 8,29%.
 
 ## 4. Прогнозирование длительности сессии
 
@@ -118,15 +118,14 @@
 
 На 633 457 фактических сменах станции метод любимых станций точнее по Top-1 (20,98% против 8,29% у модели). По Top-3 модель точнее (49,36% против 45,08%). Факт смены становится известен после прогноза и используется только для анализа ошибок.
 
-## 6. Структура проекта
+## 6. Структура модуля
 
 ```text
-mts_telecom_hackathon/
-├── app/
+user_behavior/
 ├── data/
-│   ├── raw/
-│   ├── interim/
-│   └── processed/
+│   ├── raw/                    # Локальная копия ZIP
+│   ├── interim/                # Промежуточные таблицы полного запуска
+│   └── processed/              # Справочник, конфигурация и локальные выборки
 ├── models/
 │   ├── baseline/
 │   ├── duration/
@@ -142,85 +141,98 @@ mts_telecom_hackathon/
 │   └── 08_model_evaluation.ipynb
 ├── reports/
 │   ├── figures/
-│   └── predictions/
+│   ├── predictions/            # Полные прогнозы после №08
+│   ├── *.csv
+│   └── user_behavior_final_summary.json
 ├── src/
 │   ├── __init__.py
+│   ├── duration_experiment.py
+│   ├── evaluation.py
+│   ├── event_keys.py
 │   ├── inspect_data.py
-│   ├── session_prediction.py
 │   ├── next_station.py
+│   ├── session_prediction.py
+│   ├── station_experiment.py
 │   └── user_behavior_predictor.py
 ├── tests/
-│   ├── test_session_prediction.py
+│   ├── test_dashboard_sample.py
+│   ├── test_duration_experiment.py
+│   ├── test_event_keys.py
 │   ├── test_next_station.py
+│   ├── test_session_prediction.py
+│   ├── test_station_experiment.py
 │   └── test_user_behavior_predictor.py
 ├── requirements.txt
 ├── .gitignore
 └── README.md
 ```
 
+Из `data/processed/` в поставку входят [справочник станций](data/processed/station_mapping.parquet) и [список признаков](data/processed/user_behavior_features.json). Остальные таблицы в этом каталоге и полные прогнозы создаются локально. Интерфейс находится в [общем дашборде](../dashboard/README_dashboard.md).
+
+В `reports/` помимо трёх итоговых таблиц из раздела 3 хранятся 12 CSV с результатами экспериментов, анализом ошибок и характеристиками кандидатов. В [сохранённой конфигурации baseline](models/baseline/baseline_config.json) указано `evaluation_split = validation`. Этот комплект относится к прежней проверке по всему сентябрю. При повторном запуске №05 оценивает базовые модели на первой половине сентября (`tune`) и записывает результаты отдельно. В отчётах `duration_baseline_metrics.csv` и `station_baseline_metrics.csv` значение `split` остаётся `validation`, хотя период короче.
+
 ## 7. Установка зависимостей
 
-Рекомендуемая версия Python - 3.12
+Для модуля нужна отдельная среда Python 3.12. Выполняйте команды и примеры из каталога `user_behavior/` без сторонних путей в `PYTHONPATH`. В корне и в дашборде есть свои пакеты `src`. Для модели длительности нужно скачать веса через Git LFS по [инструкции проекта](../README.md).
 
-Создание виртуального окружения для Windows:
-
-```powershell
-python -m venv .venv
-```
-
-Активация окружения:
+Пример установки в PowerShell для Windows
 
 ```powershell
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-Установка зависимостей:
-
-```powershell
 python -m pip install -r requirements.txt
+python -m pip check
 ```
 
 ## 8. Использование обученных моделей
 
-Для получения прогнозов повторное обучение не требуется
+### Первое подключение нового пользователя
 
-### Прогнозирование длительности
-
-```python
-from src.session_prediction import SessionDurationPredictor
-
-predictor = SessionDurationPredictor()
-
-result = predictor.predict_one(features)
-
-print(result)
-```
-
-### Прогнозирование следующей станции
-
-```python
-from src.next_station import NextStationPredictor
-
-predictor = NextStationPredictor()
-
-result = predictor.predict_one(features)
-
-print(result)
-```
-
-### Совместное прогнозирование
+Этот пример работает с готовыми моделями без исходного ZIP и запуска ноутбуков. Возьмём вымышленного пользователя, станцию из справочника и полдень понедельника 3 ноября 2014 года. Для первого события счётчики истории равны нулю, а предыдущие станции и длительности пока неизвестны.
 
 ```python
 from src.user_behavior_predictor import UserBehaviorPredictor
 
 predictor = UserBehaviorPredictor()
+station = predictor.station_predictor.station_mapping.select(
+    "station_id", "latitude", "longitude"
+).sort("station_id").row(0, named=True)
 
+features = dict.fromkeys(predictor.feature_columns)
+features.update(station)
+features.update(
+    user_id="demo-user", month=11, day_of_month=3, day_of_week=0,
+    hour=12, minute=0, minute_of_day=720, is_weekend=False,
+    time_sin=0.0, time_cos=-1.0, weekday_sin=0.0, weekday_cos=1.0,
+    is_first_event=True, user_history_count=0, user_history_days=0,
+    is_new_station_for_user=True, station_visit_count=0, station_visit_ratio=0.0,
+    user_unique_stations=1, user_station_changes=0, user_known_transitions=0,
+    completed_session_count=0, has_completed_history=False,
+)
+
+duration = predictor.duration_predictor.predict_one(features)
+station_prediction = predictor.station_predictor.predict_one(features)
 result = predictor.predict_one(features)
-
+assert result == {**duration, **station_prediction}
 print(result)
 ```
 
-### Пример на подготовленных данных
+При отдельном вызове [SessionDurationPredictor](src/session_prediction.py) возвращает длительность, а [NextStationPredictor](src/next_station.py) — текущую станцию, прогноз и список кандидатов. Для этого события обе модели вместе дают следующий результат.
+
+```json
+{
+    "predicted_duration_sec": 279.92,
+    "predicted_duration_min": 4.67,
+    "current_station": 1,
+    "predicted_station": 1,
+    "top3_stations": [1, 2489, 2517],
+    "predicted_station_change": false
+}
+```
+
+### Пакетный прогноз на подготовленных данных
+
+После выполнения №01–04 в отдельной копии проекта откройте её каталог `user_behavior/`. Пример использует первые 1 000 переходов тестовой выборки из файла, который создаёт [ноутбук №04](notebooks/04_user_behavior_preprocessing.ipynb).
 
 ```python
 import polars as pl
@@ -245,19 +257,6 @@ predictions = predictor.predict(features)
 print(predictions.head())
 ```
 
-### Пример результата одиночного прогнозирования
-
-```json
-{
-    "predicted_duration_sec": 40.99,
-    "predicted_duration_min": 0.68,
-    "current_station": 1239,
-    "predicted_station": 1239,
-    "top3_stations": [1239, 1121, 1243],
-    "predicted_station_change": false
-}
-```
-
 ## 9. Требования к входным данным
 
 Модули принимают 50 предварительно сформированных признаков
@@ -274,7 +273,7 @@ print(predictions.head())
 
 Передавать фактическую длительность сессии или следующую станцию не требуется
 
-Для прогнозирования следующей станции необходимо наличие известной текущей станции
+Для прогноза следующей станции нужны непустой `user_id` и целочисленный `station_id` из справочника. Для прошлых станций допускаются пропуски. Все заполненные идентификаторы станций должны присутствовать в справочнике.
 
 Генерация признаков из сырых потоковых данных должна выполняться отдельно
 
@@ -352,9 +351,16 @@ python tests/test_user_behavior_predictor.py
 
 Направление - науки о данных и искусственный интеллект
 
-## Подготовка окружения и данных
+## Подготовка данных и повторная проверка
 
-[Полная проверка](../README.md) создаёт отдельную среду №1 и запускает книги из этой папки. Нужен локальный ZIP. Файлы `station_mapping.parquet` и `user_behavior_features.json` входят в поставку. Стабильный идентификатор события нужен для сверки полных прогнозов. Он исключён из входов моделей и из примеров приложения.
+Для [полной проверки от ZIP](../README.md) используйте отдельный чистый клон. В нём №08 обновляет итоговые CSV и JSON. Исходные данные, таблицы переходов и примеры для дашборда содержат идентификаторы абонентов. Храните их и результаты запуска в закрытом доступе до согласования условий распространения.
+
+Запускайте [сценарий полной проверки](../scripts/verify_e2e.sh) из корня проекта после настройки трёх окружений. Для модуля поведения нужны Python из `$P1`, ядро `mts` и абсолютные пути к архиву (`ZIP`) и новому каталогу результатов (`AUDIT`). Сценарий задаёт `MTS_MODE=replay` и `MTS_SELECTION` с путём к [выбранным моделям](../config/selection.json). Без режима `replay` ноутбуки №05–07 по умолчанию ожидают файлы отдельного эксперимента `$AUDIT/protocol.json` и `$AUDIT/protocol.sha256`.
+
+1. №01–04 читают данные из `data/raw/Shanghai-Telcome-Six-Months-DataSet.zip` и готовят в `data/processed/` выборки `session_duration_dataset.parquet` и `next_station_dataset.parquet`.
+2. №08 загружает выбранные модели и сохраняет полные прогнозы в `reports/predictions/`. После этого можно выполнить проверки из раздела 10.
+3. №05 записывает базовые модели в `$AUDIT/replay/duration/models/baseline/`, а их метрики — в `$AUDIT/replay/duration/reports/`. Из этого каталога №07 читает результаты базовых моделей для станций. №06 и №07 сохраняют результаты контрольного обучения в `$AUDIT/replay/duration/` и `$AUDIT/replay/station/`.
+4. Повторный запуск №08 снова проверяет выбранные веса. Сценарий сравнивает прогнозы до и после контрольного обучения по ключу события `event_key`. Ключ исключён из входов моделей и примеров для дашборда. Сводка записывается в `$AUDIT/test-comparison.json`.
 
 ### Сравнение на сентябре
 
@@ -362,4 +368,6 @@ python tests/test_user_behavior_predictor.py
 
 ### Повтор и передача
 
-В режиме `MTS_MODE=replay` №05–07 сохраняют контрольные результаты отдельно. Число деревьев фиксировано. Для ранжирования задаём `max_ctr_complexity=4`, как при исходном обучении. При сокращении лимита с 600 до 167 деревьев CatBoost автоматически выбирал значение 1 и менял прогнозы. Приёмка сверяет метрики всех трёх версий на второй половине сентября. №08 загружает [выбранные модели](../config/selection.json), записывает полные прогнозы в `reports/predictions/` и сверяет метрики. Функция `export_dashboard` из [evaluation.py](src/evaluation.py) выбирает по хешу с seed 42 по 100 событий для каждой задачи. Примеры не используются для оценки качества. Их можно сформировать повторно без вызова моделей.
+В режиме `MTS_MODE=replay` число деревьев фиксировано. Для ранжирования задаём `max_ctr_complexity=4`, как при исходном обучении. При сокращении лимита с 600 до 167 деревьев CatBoost автоматически выбирал значение 1 и менял прогнозы. Приёмка сверяет метрики всех трёх версий на второй половине сентября.
+
+Функция `export_dashboard` из [evaluation.py](src/evaluation.py) выбирает по хешу с seed 42 по 100 событий для каждой задачи. Примеры можно сформировать повторно из полных прогнозов без вызова моделей. Для оценки качества используют всю тестовую выборку.

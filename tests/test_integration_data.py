@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import sys
 import unittest
 from contextlib import chdir
 from pathlib import Path
@@ -9,6 +10,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import polars as pl
+
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts import prepare_integration as integration
 
@@ -150,10 +154,6 @@ class IntegrationDataTest(unittest.TestCase):
         self.assertEqual(before.st_mtime_ns, target.stat().st_mtime_ns)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class StagedTransferTest(unittest.TestCase):
     def setUp(self):
         from scripts.stage_dashboard import inventory, install
@@ -214,3 +214,7 @@ class StagedTransferTest(unittest.TestCase):
         source.write_bytes(b"other model")
         with patch("scripts.stage_dashboard.check_original"), self.assertRaises(ValueError):
             verify_forest(source, self.stage / "reports/predictions/sample.parquet")
+
+
+if __name__ == "__main__":
+    unittest.main()

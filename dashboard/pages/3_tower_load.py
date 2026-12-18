@@ -112,6 +112,10 @@ if sample is not None:
     except ImportError:
         st.error("Для прогноза установи зависимости из requirements-tower-load.txt.")
         st.stop()
+    except OSError:
+        st.error("Не удалось загрузить системные библиотеки LightGBM. Проверьте установку "
+                 "OpenMP (libomp на macOS, libgomp1 в Debian и Ubuntu) и перезапустите приложение.")
+        st.stop()
 
     @st.cache_resource
     def load_model(folder, modified):
