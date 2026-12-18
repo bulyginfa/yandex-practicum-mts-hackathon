@@ -128,6 +128,7 @@ else
 fi
 suite integration . "$P234" integration_data
 suite dashboard dashboard "$P234" 'dashboard*'
+suite behavior_inference dashboard "$P234"
 # На занятом порту не проверяем и не останавливаем чужой сервер.
 port="${MTS_PORT:-8501}"
 url="http://127.0.0.1:$port"

@@ -201,7 +201,10 @@ def finish(audit, full):
         from .stage_dashboard import inventory as hashes
         if hashes(audit / "staged") != json.loads((audit / "staged.json").read_text()):
             raise ValueError("Изменилась сборка приложения")
+    groups.append("behavior_inference")
     counts = {name: test_count((audit / f"{name}.log").read_text()) for name in groups}
+    if counts["behavior_inference"] < 8:
+        raise ValueError("Не все проверки прогнозирования поведения выполнены")
     if any(counts[name] < n for name, n in baseline.items()):
         raise ValueError(f"Не все исходные проверки выполнены {counts}")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
