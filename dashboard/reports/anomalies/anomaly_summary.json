@@ -1,0 +1,106 @@
+{
+  "train": 105491,
+  "changed_if": 1402,
+  "2014-06-10": {
+    "unique_flags": 14548,
+    "legacy_rule": {
+      "total": 76191,
+      "eligible": 76191,
+      "missing": 0,
+      "flags": 1148,
+      "share": 0.01506739641164967,
+      "coverage": 1.0
+    },
+    "if_flag": {
+      "total": 76191,
+      "eligible": 76191,
+      "missing": 0,
+      "flags": 1326,
+      "share": 0.017403630350041343,
+      "coverage": 1.0
+    },
+    "fast_move": {
+      "total": 76191,
+      "eligible": 76191,
+      "missing": 0,
+      "flags": 842,
+      "share": 0.011051174023178591,
+      "coverage": 1.0
+    },
+    "rare_route": {
+      "total": 76191,
+      "eligible": 26704,
+      "missing": 49487,
+      "flags": 4713,
+      "share": 0.06185769972831437,
+      "coverage": 0.350487590397816
+    },
+    "frequent_switch": {
+      "total": 76191,
+      "eligible": 76191,
+      "missing": 0,
+      "flags": 3256,
+      "share": 0.042734706198894884,
+      "coverage": 1.0
+    },
+    "unusual_duration": {
+      "total": 252649,
+      "eligible": 181099,
+      "missing": 71550,
+      "flags": 5049,
+      "share": 0.0199842469196395,
+      "coverage": 0.7168007789462851
+    }
+  },
+  "2014-06-16": {
+    "unique_flags": 43842,
+    "legacy_rule": {
+      "total": 188487,
+      "eligible": 188487,
+      "missing": 0,
+      "flags": 3008,
+      "share": 0.01595866027895823,
+      "coverage": 1.0
+    },
+    "if_flag": {
+      "total": 188487,
+      "eligible": 188487,
+      "missing": 0,
+      "flags": 3745,
+      "share": 0.01986874426353011,
+      "coverage": 1.0
+    },
+    "fast_move": {
+      "total": 188487,
+      "eligible": 188487,
+      "missing": 0,
+      "flags": 2160,
+      "share": 0.011459676264145537,
+      "coverage": 1.0
+    },
+    "rare_route": {
+      "total": 188487,
+      "eligible": 91157,
+      "missing": 97330,
+      "flags": 18052,
+      "share": 0.09577318329646077,
+      "coverage": 0.48362486537533095
+    },
+    "frequent_switch": {
+      "total": 188487,
+      "eligible": 188487,
+      "missing": 0,
+      "flags": 9356,
+      "share": 0.04963737552191928,
+      "coverage": 1.0
+    },
+    "unusual_duration": {
+      "total": 618532,
+      "eligible": 528457,
+      "missing": 90075,
+      "flags": 12734,
+      "share": 0.020587455459054663,
+      "coverage": 0.8543729346258561
+    }
+  }
+}

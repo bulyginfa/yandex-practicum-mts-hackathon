@@ -1,0 +1,41 @@
+{
+  "version": "2014-v1",
+  "seed": 42,
+  "windows": {
+    "train": ["2014-06-01", "2014-09-01"],
+    "tune": ["2014-09-01", "2014-09-16"],
+    "confirm": ["2014-09-16", "2014-10-01"],
+    "test": ["2014-10-01", "2014-12-01"]
+  },
+  "bootstrap": {
+    "repeats": 2000, "quantiles": [0.025, 0.975], "max_undefined": 100,
+    "min_long": 10, "min_stations": 7, "leave_one_long_station_out": true
+  },
+  "selection": {
+    "min_gain_exclusive": 0, "max_guard_loss": 0, "max_saved_loss": 0,
+    "fallback": "saved"
+  },
+  "tasks": {
+    "duration": {
+      "candidate": "mae_rmse_blend", "weights": [0.1, 0.25, 0.5],
+      "sample_size": 1500000, "metric": "mae", "guards": ["rmse", "abs_bias"],
+      "key": "session", "group": "user_id", "answer": "end_time"
+    },
+    "station": {
+      "candidate": "change_probability", "refit_penalty": 0.8,
+      "history_end": "2014-08-01", "sample_size": 200000, "tune_size": 100000,
+      "metric": "change_top1", "guards": ["top1", "top3"],
+      "key": "connection", "group": "user_id", "answer": "next_start_time"
+    },
+    "outage_time": {
+      "candidate": "hazard_mean_blend", "long_quantile": 0.9,
+      "metric": "long_mae", "guards": ["mae", "rmse"],
+      "key": "station_alert", "group": "station_id", "answer": "resume_time"
+    },
+    "outage_priority": {
+      "candidate": "balanced_corrected", "long_quantile": 0.9,
+      "threshold_tie": "highest", "metric": "f1", "guards": ["precision", "recall"],
+      "key": "station_alert", "group": "station_id", "answer": "resume_time"
+    }
+  }
+}

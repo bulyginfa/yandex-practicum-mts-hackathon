@@ -1,0 +1,8 @@
+# Временные файлы Excel и результаты локальных запусков ноутбуков
+~$*.xlsx
+/interim/outages/
+
+# Локальные выгрузки для расчёта и показа предупреждений
+/processed/outages/
+/processed/outage_*.parquet
+/processed/outage_manifest.json

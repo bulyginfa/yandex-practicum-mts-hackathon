@@ -1,0 +1,41 @@
+﻿# Virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datasets
+data/raw/
+data/interim/
+data/processed/*
+!data/processed/station_mapping.parquet
+!data/processed/user_behavior_features.json
+*.zip
+
+# Для прогноза нужны только выбранные модели CatBoost
+/models/**/*.cbm
+!/models/duration/best_duration_model.cbm
+!/models/next_station/station_ranking_model.cbm
+catboost_info/
+
+# Large prediction artifacts
+reports/predictions/
+
+# IDE
+.vscode/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db

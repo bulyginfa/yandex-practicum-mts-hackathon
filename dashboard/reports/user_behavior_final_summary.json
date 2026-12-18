@@ -1,0 +1,27 @@
+{
+    "duration": {
+        "model": "CatBoost v2",
+        "test_samples": 2147268,
+        "MAE_min": 27.8406,
+        "MAE_sec": 1670.4374,
+        "RMSE_sec": 2885.3797,
+        "Bias_sec": -837.5235
+    },
+    "next_station": {
+        "model": "CatBoost Candidate Ranking",
+        "test_samples": 1782411,
+        "ranking_penalty": 0.8,
+        "Accuracy": 0.6493,
+        "Top3_Accuracy": 0.82,
+        "Change_Accuracy": 0.0829,
+        "Change_Top3_Accuracy": 0.4936,
+        "Candidate_Recall": 0.8954,
+        "Change_Candidate_Recall": 0.7057,
+        "mean_candidates": 9.3116
+    },
+    "evaluation": {
+        "train_period": "2014-06-01 - 2014-08-31",
+        "validation_period": "2014-09-01 - 2014-09-30",
+        "test_period": "2014-10-01 - 2014-11-30"
+    }
+}

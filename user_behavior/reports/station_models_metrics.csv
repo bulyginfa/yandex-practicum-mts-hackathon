@@ -1,0 +1,6 @@
+model,split,Accuracy,Top3_Accuracy
+Current Station,validation,0.6446733969672576,0.6446733969672576
+User Favorite Stations,validation,0.44434256353809,0.6882731768223562
+Markov Transition,validation,0.6445193776799356,0.7531183771706451
+Personal Markov,validation,0.6475207001922161,0.80997408368792
+CatBoost Candidate Ranking,validation,0.6545203634033745,0.8335811332533802

@@ -1,0 +1,13 @@
+{
+    "global_mean": 2310.637666050421,
+    "global_median": 733.0,
+    "time_period_hours": 6,
+    "min_context_sessions": 10,
+    "min_personal_transitions": 5,
+    "smoothing_weight": 10,
+    "best_duration_mae_model": "User Time Median",
+    "best_duration_rmse_model": "Online User Mean",
+    "best_station_model": "Personal Markov",
+    "primary_duration_metric": "MAE",
+    "evaluation_split": "validation"
+}

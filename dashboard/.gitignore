@@ -1,0 +1,3 @@
+__pycache__/
+/data/processed/user_clusters.parquet
+/reports/anomalies/june_transitions.parquet

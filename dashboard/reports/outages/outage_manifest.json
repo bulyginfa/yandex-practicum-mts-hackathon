@@ -1,0 +1,9 @@
+{
+  "model_version": "v1+v2",
+  "events": 631,
+  "updates": 3106,
+  "sha256": {
+    "outage_alerts.parquet": "3e32a5d9a8bd0641ef7ce48360232f1d38cb932bed140872679cd43efc2866ff",
+    "outage_updates.parquet": "17b526b866211cd1362bf5dd9c50b9892634de62c194802fbf310e5dd81f26ac"
+  }
+}

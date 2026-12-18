@@ -1,0 +1,209 @@
+{
+    "task_type": "regression",
+    "target": "avg_concurrent_users",
+    "interval_minutes": 30,
+    "forecast_horizon_minutes": 30,
+    "forecast_strategy": "one_step_ahead",
+    "warmup_steps": 336,
+    "warmup_minutes": 10080,
+    "warmup_end": "2014-06-08T00:00:00",
+    "station_count": 3042,
+    "total_observations": 25698816,
+    "feature_count": 23,
+    "features": [
+        "hour",
+        "half_hour_slot",
+        "day_of_week",
+        "is_weekend",
+        "latitude",
+        "longitude",
+        "inside_region",
+        "lag_1",
+        "lag_2",
+        "lag_4",
+        "lag_48",
+        "lag_336",
+        "session_count_lag_1",
+        "avg_concurrent_sessions_lag_1",
+        "rolling_mean_4",
+        "rolling_mean_12",
+        "rolling_mean_48",
+        "rolling_std_4",
+        "rolling_std_48",
+        "rolling_max_4",
+        "rolling_max_48",
+        "station_hist_mean_load",
+        "station_hist_positive_share"
+    ],
+    "feature_groups": {
+        "calendar": [
+            "hour",
+            "half_hour_slot",
+            "day_of_week",
+            "is_weekend"
+        ],
+        "spatial": [
+            "latitude",
+            "longitude",
+            "inside_region"
+        ],
+        "lags": [
+            "lag_1",
+            "lag_2",
+            "lag_4",
+            "lag_48",
+            "lag_336",
+            "session_count_lag_1",
+            "avg_concurrent_sessions_lag_1"
+        ],
+        "rolling": [
+            "rolling_mean_4",
+            "rolling_mean_12",
+            "rolling_mean_48",
+            "rolling_std_4",
+            "rolling_std_48",
+            "rolling_max_4",
+            "rolling_max_48"
+        ],
+        "station_history": [
+            "station_hist_mean_load",
+            "station_hist_positive_share"
+        ]
+    },
+    "metadata_columns": [
+        "station_id",
+        "interval_start",
+        "split"
+    ],
+    "forbidden_features": [
+        "avg_concurrent_users",
+        "station_id",
+        "interval_start",
+        "split",
+        "session_count",
+        "avg_concurrent_sessions",
+        "has_recorded_observation"
+    ],
+    "data_columns": [
+        "station_id",
+        "interval_start",
+        "split",
+        "avg_concurrent_users",
+        "hour",
+        "half_hour_slot",
+        "day_of_week",
+        "is_weekend",
+        "latitude",
+        "longitude",
+        "inside_region",
+        "lag_1",
+        "lag_2",
+        "lag_4",
+        "lag_48",
+        "lag_336",
+        "session_count_lag_1",
+        "avg_concurrent_sessions_lag_1",
+        "rolling_mean_4",
+        "rolling_mean_12",
+        "rolling_mean_48",
+        "rolling_std_4",
+        "rolling_std_48",
+        "rolling_max_4",
+        "rolling_max_48",
+        "station_hist_mean_load",
+        "station_hist_positive_share"
+    ],
+    "feature_dtypes": {
+        "hour": "UInt8",
+        "half_hour_slot": "UInt8",
+        "day_of_week": "UInt8",
+        "is_weekend": "UInt8",
+        "latitude": "Float64",
+        "longitude": "Float64",
+        "inside_region": "UInt8",
+        "lag_1": "Float32",
+        "lag_2": "Float32",
+        "lag_4": "Float32",
+        "lag_48": "Float32",
+        "lag_336": "Float32",
+        "session_count_lag_1": "UInt32",
+        "avg_concurrent_sessions_lag_1": "Float32",
+        "rolling_mean_4": "Float32",
+        "rolling_mean_12": "Float32",
+        "rolling_mean_48": "Float32",
+        "rolling_std_4": "Float32",
+        "rolling_std_48": "Float32",
+        "rolling_max_4": "Float32",
+        "rolling_max_48": "Float32",
+        "station_hist_mean_load": "Float32",
+        "station_hist_positive_share": "Float32"
+    },
+    "feature_history_steps": {
+        "hour": 0,
+        "half_hour_slot": 0,
+        "day_of_week": 0,
+        "is_weekend": 0,
+        "latitude": 0,
+        "longitude": 0,
+        "inside_region": 0,
+        "lag_1": 1,
+        "lag_2": 2,
+        "lag_4": 4,
+        "lag_48": 48,
+        "lag_336": 336,
+        "session_count_lag_1": 1,
+        "avg_concurrent_sessions_lag_1": 1,
+        "rolling_mean_4": 4,
+        "rolling_mean_12": 12,
+        "rolling_mean_48": 48,
+        "rolling_std_4": 4,
+        "rolling_std_48": 48,
+        "rolling_max_4": 4,
+        "rolling_max_48": 48,
+        "station_hist_mean_load": 1,
+        "station_hist_positive_share": 1
+    },
+    "splits": {
+        "train": {
+            "filename": "train.parquet",
+            "start": "2014-06-08T00:00:00",
+            "end_exclusive": "2014-09-01T00:00:00",
+            "observations": 12411360
+        },
+        "validation": {
+            "filename": "validation.parquet",
+            "start": "2014-09-01T00:00:00",
+            "end_exclusive": "2014-10-01T00:00:00",
+            "observations": 4380480
+        },
+        "test": {
+            "filename": "test.parquet",
+            "start": "2014-10-01T00:00:00",
+            "end_exclusive": "2014-12-01T00:00:00",
+            "observations": 8906976
+        }
+    },
+    "metrics": [
+        "MAE",
+        "RMSE"
+    ],
+    "additional_evaluation": [
+        "positive_load_intervals",
+        "test_without_flagged_event_gaps"
+    ],
+    "baselines": {
+        "zero": {
+            "prediction": 0.0
+        },
+        "persistence": {
+            "feature": "lag_1"
+        }
+    },
+    "network_event_gaps_file": "../network_event_gaps.parquet",
+    "assumptions": {
+        "load_type": "observed_user_concurrency",
+        "known_stations_only": true,
+        "missing_observed_load_as_zero": true,
+        "historical_load_available_at_forecast_time": true
+    }
+}
