@@ -1,0 +1,9 @@
+{
+  "speed": 3000,
+  "min_routes": 10,
+  "max_share": 0.05,
+  "switches": 3,
+  "minutes": 10,
+  "min_completed": 100,
+  "quantile": 0.01
+}

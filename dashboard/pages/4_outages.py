@@ -15,6 +15,9 @@ STEP = timedelta(minutes=30)
 TEST_START = datetime(2014, 10, 1)
 TEST_END = datetime(2014, 12, 1) - STEP
 DEFAULT_AT = datetime(2014, 10, 24, 1)
+DEFAULT_STATION = 753
+# В station_mapping номера идут подряд. Не у каждой станции уже был сигнал на дату среза.
+MAX_STATION = 3042
 ACTIVE = ("open", "long_observed")
 STATUS = {
     "open": "Открыт",
@@ -213,15 +216,19 @@ def move(step):
 
 
 def controls():
+    state = st.session_state
     try:
         start = datetime.fromisoformat(
             st.query_params.get("at", DEFAULT_AT.isoformat())
         )
-        station = int(st.query_params.get("station", "753"))
+        raw_station = st.query_params.get("station", str(DEFAULT_STATION))
+        if len(raw_station) > len(str(MAX_STATION)) or not raw_station.isdecimal():
+            raise ValueError
+        station = int(raw_station)
         if (
             start.tzinfo
             or not TEST_START <= start <= TEST_END
-            or station < 0
+            or not 1 <= station <= MAX_STATION
             or start.minute % 30
             or start.second
             or start.microsecond
@@ -229,10 +236,12 @@ def controls():
             raise ValueError
     except ValueError:
         st.warning(
-            "Укажите номер станции и время с 01.10.2014 по 30.11.2014 с шагом 30 минут. Открыт исходный срез."
+            f"Укажите номер станции от 1 до {MAX_STATION} и время с 01.10.2014 "
+            "по 30.11.2014 с шагом 30 минут. Открыт исходный срез."
         )
-        start, station = DEFAULT_AT, 753
-    state = st.session_state
+        start, station = DEFAULT_AT, DEFAULT_STATION
+        for key in ("day", "clock", "station", "priority", "signal", "keep_signal", "selection"):
+            state.pop(key, None)
     state.setdefault("day", start.date())
     state.setdefault("clock", start.time())
     day, clock, back, forward, site, level, signal = st.columns(
@@ -274,6 +283,10 @@ def read_history(folder: Path) -> pl.DataFrame:
     """Проверить выгрузку и прочитать готовые срезы без загрузки моделей."""
     path = folder / "outage_updates.parquet"
     manifest = json.loads((folder / "outage_manifest.json").read_text(encoding="utf-8"))
+    if (not isinstance(manifest, dict) or not isinstance(manifest.get("sha256"), dict)
+            or type(manifest.get("events")) is not int or type(manifest.get("updates")) is not int
+            or not isinstance(manifest.get("model_version"), str)):
+        raise ValueError("Неверная структура outage_manifest.json.")
     alerts = folder / "outage_alerts.parquet"
     if hashlib.sha256(alerts.read_bytes()).hexdigest() != manifest["sha256"][alerts.name]:
         raise ValueError("Контрольная сумма первичных сигналов не совпадает.")
@@ -281,6 +294,9 @@ def read_history(folder: Path) -> pl.DataFrame:
     if hashlib.sha256(content).hexdigest() != manifest["sha256"][path.name]:
         raise ValueError("Контрольная сумма истории не совпадает.")
     history = pl.read_parquet(content)
+    if (manifest["model_version"] != "v1+v2" or manifest["events"] != 631
+            or manifest["updates"] != 3106 or (history["evidence_as_of"].list.max() > history["as_of_time"]).any()):
+        raise ValueError("Неверная версия или сведения из будущего.")
     if history.height != manifest["updates"] or not (
         history["model_version"] == manifest["model_version"]
     ).all():
@@ -363,7 +379,7 @@ def render_outage_panel(bundle: Path = ROOT / "reports" / "outages") -> None:
     st.caption(
         "При первом сигнале v1 определяет прогноз и приоритет. Каждые 30 минут v2 уточняет оставшееся время и риск. "
         "Приоритет сохраняется. Долгим считается ожидание от 253,62 мин после сигнала. "
-        "Отсутствие сессий само по себе не подтверждает неисправность оборудования."
+        "Объяснения остаются гипотезами. Отсутствие сессий не подтверждает неисправность оборудования."
     )
 
 

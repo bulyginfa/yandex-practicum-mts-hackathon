@@ -116,3 +116,56 @@ class TestOutageParity(unittest.TestCase):
         expected = pl.read_parquet(self.predictions_path, columns=columns)
         actual = self.actual.select(columns)
         assert_frame_equal(actual.sort(KEYS), expected.sort(KEYS), check_exact=True)
+
+
+class ClosureTest(unittest.TestCase):
+    def test_close_after_exact_start(self):
+        import pandas as pd
+        from src.train_outage import verify_closures
+
+        start = pd.Timestamp("2014-10-24 01:00")
+        actual = pd.DataFrame(dict(station_id=[753], alert_time=[start], remaining_minutes=[30.]))
+        slices = pd.DataFrame(dict(station_id=[753] * 3, alert_time=[start] * 3,
+                                   as_of_time=pd.date_range(start, periods=3, freq="30min"),
+                                   status=["open", "open", "closed"], is_high_priority=True,
+                                   evidence_as_of=start))
+        slices["evidence_as_of"] = [[start, start]] * 3
+        verify_closures(actual, slices)
+        future = slices.copy()
+        future.at[1, "evidence_as_of"] = [start, start + pd.Timedelta(minutes=40)]
+        with self.assertRaises(ValueError):
+            verify_closures(actual, future)
+        slices.loc[2, "as_of_time"] = start + pd.Timedelta(minutes=30)
+        with self.assertRaises(ValueError):
+            verify_closures(actual, slices)
+
+
+class UpdateMetricsTest(unittest.TestCase):
+    def test_grouped_errors(self):
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        import nbformat
+        import pandas as pd
+        from pathlib import Path
+        from unittest.mock import patch
+
+        # Два обновления первого ожидания не должны удвоить его вес.
+        later = pd.DataFrame(dict(station_id=[1, 1, 2, 3], alert_time=[0, 0, 0, 0],
+                                  remaining_minutes=[250, 250, 300, 75],
+                                  countdown=[0., 4., 8., 1.], v2=[2., 2., 2., 3.]))
+        keys = ["station_id", "alert_time"]
+        by_event = later.groupby(keys)[["countdown", "v2"]].mean()
+        scope = dict(final=True, KEYS=keys, TARGET="remaining_minutes", limit=250,
+                     pd=pd, np=np, later=later, by_event=by_event, plt=plt, display=lambda *_: None)
+        book = nbformat.read(Path(__file__).resolve().parents[1] / "notebooks/outage_alerts.ipynb", as_version=4)
+        with patch.object(plt, "show"):
+            for cell in book.cells:
+                if cell.id in {"alerts-quality-groups-plot", "alerts-quality-intervals"}:
+                    exec(compile(cell.source, cell.id, "exec"), scope)
+        plt.close("all")
+        self.assertIn("grouped_mae", scope)
+        self.assertEqual(scope["grouped_mae"].loc[True].tolist(), [5., 2.])
+        self.assertEqual(scope["grouped_mae"].loc[False].tolist(), [1., 3.])
+        self.assertEqual(scope["grouped_rmse"].loc[True].tolist(), [6., 2.])
+        self.assertEqual(scope["grouped_rmse"].loc[False].tolist(), [1., 3.])

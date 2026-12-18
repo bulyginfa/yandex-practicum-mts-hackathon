@@ -27,3 +27,24 @@ class RankingTest(unittest.TestCase):
                          ["B", "C", "A"])
         with self.assertRaises(ValueError):
             rank_with_change(pairs, prob.head(1))
+
+    def test_frozen_ranker(self):
+        # При меньшем числе деревьев CatBoost менял способ кодирования категорий.
+        import os
+        from pathlib import Path
+        from unittest.mock import patch
+
+        import nbformat
+        from catboost import CatBoostClassifier
+
+        path = Path(__file__).resolve().parents[1] / "notebooks/07_next_station_prediction.ipynb"
+        book = nbformat.read(path, as_version=4)
+        cell = next(cell for cell in book.cells if cell.id == "6a85e69f")
+        setup = cell.source.split("start = time.perf_counter()")[0]
+        for mode, trees in [("experiment", 600), ("replay", 167)]:
+            scope = dict(RANDOM_STATE=42, RANKING_CAT_FEATURES=[], CatBoostClassifier=CatBoostClassifier)
+            with patch.dict(os.environ, MTS_MODE=mode):
+                exec(compile(setup, cell.id, "exec"), scope)
+            params = scope["station_model"].get_params()
+            self.assertEqual(params["iterations"], trees)
+            self.assertEqual(params.get("max_ctr_complexity"), 4)

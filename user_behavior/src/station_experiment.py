@@ -120,6 +120,7 @@ def evaluate_station(data, ranker, change, tables, train, tune, output: Path) ->
         trees=dict(ranking=ranker.tree_count_, change=change.tree_count_),
         input_sha256=checksum(saved.processed_dir / "next_station_dataset.parquet"),
         params=dict(ranking=ranker.get_params(), change=change.get_params()),
+        effective_params=dict(ranking=ranker.get_all_params(), change=change.get_all_params()),
         coverage=dict(all=rows["covered"].mean(), change=rows.filter(pl.col("slice"))["covered"].mean()),
         metrics={name: statistics("station", rows, name)[0] for name in (*VERSIONS, "favorite", "repeat")},
         saved={p.name: checksum(p) for p in saved.model_dir.iterdir() if p.is_file()},

@@ -163,7 +163,17 @@ def same_metrics(a, b):
     return type(a) is type(b) and a == b
 
 
-def load_pairs(retrained=False):
+def _without_seasonal(obj):
+    """Только при первом переносе сравниваем все исходные строки с прежним эталоном."""
+    if isinstance(obj, dict):
+        return {key: _without_seasonal(value) for key, value in obj.items()}
+    if isinstance(obj, list):
+        return [_without_seasonal(row) for row in obj
+                if not isinstance(row, dict) or row.get("model") != "seasonal_48"]
+    return obj
+
+
+def load_pairs(retrained=False, *, upgrade=False):
     for path in LOAD_FILES:
         if retrained and path.name in ("metrics.json", "model_metadata.json"):
             expected = json.loads(original(path))
@@ -174,6 +184,15 @@ def load_pairs(retrained=False):
                     raise ValueError(f"{path}: неверное время обучения или версия Python")
                 for obj in (expected, actual):
                     del obj["training"]["training_time_sec"], obj["environment"]["python"]
+            if path.name == "metrics.json" and upgrade:
+                if any(r["model"] == "seasonal_48" for r in expected["test"]):
+                    raise ValueError("Эталон с суточным ориентиром уже установлен")
+                rows = actual["test"]
+                scores = {r["model"]: round(r["mae"], 6) for r in rows}
+                if len(rows) != 4 or scores != dict(zero=.244868, persistence=.100598,
+                                                     seasonal_48=.255938, lightgbm_tuned_50=.089773):
+                    raise ValueError("Изменился состав или результат сравнения нагрузки")
+                actual = _without_seasonal(actual)
             if not same_metrics(expected, actual):
                 raise ValueError(f"{path}: изменены метрики или параметры модели")
         else:
@@ -186,14 +205,23 @@ def load_pairs(retrained=False):
 def check_outages():
     manifest = OUTAGES / "outage_manifest.json"
     check_original(manifest)
-    for name, checksum in json.loads(manifest.read_bytes())["sha256"].items():
+    checksums = json.loads(manifest.read_bytes())["sha256"]
+    if set(checksums) != {"outage_alerts.parquet", "outage_updates.parquet"}:
+        raise ValueError("Манифест приложения должен содержать два имени файлов")
+    for name, checksum in checksums.items():
         if digest(OUTAGES / name) != checksum:
             raise ValueError(f"{OUTAGES / name}: неверная SHA-256 по манифесту")
 
 
 def demo():
     load_pairs()
+    mapping(DASH / "examples" / MAPPING)
     check_outages()
+    from scripts.stage_dashboard import ANOMALIES, JUNE, MODEL, check_june
+    for name in ANOMALIES:
+        check_original(DASH / JUNE / name)
+    check_original(DASH / MODEL)
+    check_june(DASH / JUNE)
     for path in [DASH / "reports" / SUMMARY, DASH / "examples/tower_load_demo.parquet",
                  *(DASH / PROFILES / name for name in CLUSTERS)]:
         check_original(path)
@@ -233,8 +261,8 @@ def check_behavior(behavior_python):
     # Изолируем пакет src участника №1 от одноимённых каталогов в корне и дашборде.
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
-    verify = ("from src.evaluation import verify_reports; "
-              "from pathlib import Path; verify_reports(Path('reports'))")
+    verify = ("from src.evaluation import verify_examples; "
+              "from pathlib import Path; verify_examples(Path('reports'), Path('reports/predictions/dashboard'))")
     if os.path.dirname(behavior_python):
         behavior_python = os.path.abspath(behavior_python)
     result = subprocess.run(
@@ -244,21 +272,7 @@ def check_behavior(behavior_python):
         raise ValueError(f"{BEHAVIOR / 'reports' / SUMMARY}: сверка прогнозов №1 не прошла\n{result.stderr}")
 
 
-def dashboard(outage_python, retrained, behavior_python=sys.executable):
-    profiles, metrics = check_cluster_reports()
-    pairs = load_pairs(retrained)
-    check_behavior(behavior_python)
-    reports = BEHAVIOR / "reports"
-    export = reports / "predictions/dashboard"
-    if digest(reports / SUMMARY) != digest(export / SUMMARY):
-        raise ValueError(f"{export / SUMMARY}: расхождение со сводкой №1")
-    for name in SAMPLES:
-        sample = pl.read_parquet(export / name)
-        if sample.height != 100 or not sample.equals(pl.read_parquet(reports / name, n_rows=100)):
-            raise ValueError(f"{export / name}: не совпали 100 строк с полным прогнозом")
-    pairs.extend((export / name, DASH / "reports" / name) for name in [SUMMARY, *SAMPLES])
-    pairs.extend((PROFILES / name, DASH / PROFILES / name) for name in CLUSTERS)
-    assignments = DATA / "user_clusters.parquet"
+def check_assignments(assignments, profiles, metrics):
     users = pl.read_parquet(assignments).sort("user_id")
     reference = Path("tests/fixtures/assignments-7f1992e.sha256")
     if hashlib.sha256(users.write_csv().encode()).hexdigest() != reference.read_text().strip():
@@ -271,6 +285,20 @@ def dashboard(outage_python, retrained, behavior_python=sys.executable):
     # Назначения локальные. Их нельзя незаметно заменить при повторной передаче.
     if (DASH / assignments).exists() and digest(assignments) != digest(DASH / assignments):
         raise ValueError(f"{DASH / assignments}: назначения отличаются от {assignments}")
+
+
+def dashboard(outage_python, retrained, behavior_python=sys.executable):
+    profiles, metrics = check_cluster_reports()
+    check_behavior(behavior_python)
+    pairs = load_pairs(retrained)
+    reports = BEHAVIOR / "reports"
+    export = reports / "predictions/dashboard"
+    if digest(reports / SUMMARY) != digest(export / SUMMARY):
+        raise ValueError(f"{export / SUMMARY}: расхождение со сводкой №1")
+    pairs.extend((export / name, DASH / "reports" / name) for name in [SUMMARY, *SAMPLES])
+    pairs.extend((PROFILES / name, DASH / PROFILES / name) for name in CLUSTERS)
+    assignments = DATA / "user_clusters.parquet"
+    check_assignments(assignments, profiles, metrics)
     pairs.append((assignments, DASH / assignments))
 
     def verify_outages():
@@ -293,6 +321,7 @@ def main():
     if sys.version_info[:2] != (3, 12) or pl.__version__ != "2.2.0":
         parser.error("Нужны Python 3.12 и Polars 2.2.0")
     os.chdir(ROOT)
+    sys.path.insert(0, str(ROOT))
     try:
         if args.stage == "dashboard":
             if not args.outage_python:

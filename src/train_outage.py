@@ -323,10 +323,116 @@ def train(source=OUTAGES_DIR, tower_dir=TOWER_DIR, raw_dir=RAW_DIR):
         print("Комплект прогнозов", source / archive.name)
 
 
+def verify_closures(data, slices):
+    """Факт восстановления из целевой таблицы и наблюдения из XLSX считаются отдельно."""
+    history = slices.merge(data[KEYS], on=KEYS, validate="m:1")
+    evidence = history[["evidence_as_of", "as_of_time"]].explode("evidence_as_of")
+    times = pd.to_datetime(evidence.evidence_as_of)
+    if (times.isna().any() or (times > evidence.as_of_time).any()
+            or not history.groupby(KEYS).is_high_priority.nunique().eq(1).all()):
+        raise ValueError("Использованы будущие сведения или изменён приоритет")
+    closed = history.loc[history.status == "closed", KEYS + ["as_of_time"]]
+    compared = data.merge(closed, on=KEYS, validate="1:1", how="left")
+    start = compared.alert_time + pd.to_timedelta((compared[TARGET] * 60).round(), unit="s")
+    expected = start.dt.floor("30min") + pd.Timedelta(minutes=30)
+    if not expected.eq(compared.as_of_time).all():
+        raise ValueError("Срез закрытия не соответствует точному времени старта сессии")
+
+
+def _evaluation_report(evaluation, stage, predictor):
+    history = refresh(stage).to_pandas()
+    alerts = pd.read_parquet(stage / ALERTS)
+    if len(alerts) != 631 or len(history) != 3106:
+        raise ValueError("Нарушена полнота таблиц простоев")
+    limit = predictor.settings["long_threshold_minutes"]
+    metrics = evaluate(evaluation, alerts, history, limit)
+    test = evaluation.loc[evaluation.split == "test", KEYS + [TARGET]]
+    verify_closures(test, history)
+    events = alerts.merge(test, on=KEYS, validate="1:1")
+    errors = events[MINUTES] - events[TARGET]
+    long = events[TARGET] >= limit
+    results = metrics.loc[metrics.split == "test"].set_index("method")
+    if len(test) != 400 or tuple(results.loc["conditional", ["events", "slices"]]) != (268, 1195):
+        raise ValueError("Неполная проверка первичных сигналов или обновлений")
+    metrics.to_csv(stage / "outage_metrics.csv", index=False)
+    test.to_parquet(stage / "outcomes.parquet", index=False)
+    summary = json.loads(results.to_json(orient="index", double_precision=14))
+    summary["initial"].update(
+        long_mae=errors[long].abs().mean(), other_mae=errors[~long].abs().mean(),
+        underestimated=float((errors < 0).mean()), tn=int((~long & ~events.is_long_alert).sum()),
+        high=int(events.is_long_alert.sum()))
+    return summary
+
+
+def evaluate_selection(selection, output, source, tower_dir, raw_dir):
+    """Один набор входов для сравнения без подбора параметров и вызова fit."""
+    from scripts.freeze_models import read_selection
+    from .outage_experiment import development
+    from .outage_paths import NOTEBOOK_DIR
+
+    info, selected = read_selection(selection)
+    data, columns = development(source, tower_dir)
+    test, test_columns = prepare_data(source, tower_dir, test=True)
+    if columns != test_columns:
+        raise ValueError("Разные признаки разработки и теста")
+    evaluation = pd.concat([data.loc[data.split == "val"], test], ignore_index=True)
+    candidates = pl.read_parquet(source / "outage_candidates.parquet")
+    inputs = prepare_alert_inputs(evaluation.drop(columns=TARGET), candidates, columns)
+    ages, observations = prepare_observations(
+        inputs.select(KEYS).to_pandas(), tower_dir, raw_dir, gaps_path=source / GAPS_FILE
+    )
+    changed = any(info["tasks"][task]["accepted"] for task in ("outage_time", "outage_priority"))
+    versions = {"selected": (selected, output)}
+    if changed and selection.parent.name != "config":
+        versions["saved"] = (output.parent / "reference", output.parent / "outage_saved")
+    comparison = {}
+    for name, (root, stage) in versions.items():
+        (stage / MODELS).mkdir(parents=True, exist_ok=True)
+        for file in BUNDLE_FILES:
+            if file.parent == MODELS:
+                shutil.copyfile(root / file, stage / file)
+        predictor = OutagePredictor(stage / MODELS)
+        if predictor.feature_columns != columns:
+            raise ValueError("Входы не соответствуют выбранной версии")
+        (stage / INPUTS).parent.mkdir(parents=True, exist_ok=True)
+        inputs.with_columns(pl.Series(ages)).write_parquet(stage / INPUTS)
+        observations.to_parquet(stage / OBSERVATIONS, index=False)
+        comparison[name] = _evaluation_report(evaluation, stage, predictor)
+        verify_predictions(stage)
+    if not changed:
+        comparison["saved"] = comparison["selected"]
+    if "saved" in comparison:
+        saved = comparison["saved"]
+        row = saved["initial"]
+        matrix = [row[k] for k in ("found", "false_alerts", "missed", "tn")]
+        errors = [row["mae"], row["long_mae"], saved["conditional"]["rmse"], saved["countdown"]["rmse"]]
+        if matrix != [24, 57, 16, 303] or [round(x, 2) for x in errors] != [78.45, 388.06, 94.82, 114.19]:
+            raise ValueError(f"Исходные метрики не совпали с поставкой {matrix}, {errors}")
+    path = output.parent / "test-comparison.json"
+    previous = json.loads(path.read_text()) if path.exists() else {}
+    previous["outage"] = comparison
+    path.write_text(json.dumps(previous, indent=2, ensure_ascii=False))
+    NOTEBOOK_DIR.mkdir(exist_ok=True, parents=True)
+    pl.from_pandas(evaluation).drop(TARGET).write_parquet(NOTEBOOK_DIR / "outage_features.parquet")
+    shutil.copyfile(output / ALERTS, NOTEBOOK_DIR / ALERTS.name)
+    first = pl.read_parquet(output / "data/processed/outage_updates.parquet").filter(
+        pl.col("as_of_time") == pl.col("alert_time"))
+    first.select(*KEYS, MINUTES).join(inputs.select(*KEYS, "split"), on=KEYS, validate="1:1").write_parquet(
+        NOTEBOOK_DIR / "outage_predictions.parquet")
+    print(json.dumps(comparison, indent=2))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, default=OUTAGES_DIR, help="Результаты ноутбуков")
     parser.add_argument("--tower-dir", type=Path, default=TOWER_DIR, help="Агрегаты по 30 минутам")
     parser.add_argument("--raw-dir", type=Path, default=RAW_DIR, help="Исходные XLSX сессий")
+    parser.add_argument("--selection", type=Path, help="Согласованная версия моделей")
+    parser.add_argument("--output-dir", type=Path, help="Отдельный каталог проверки")
     args = parser.parse_args()
-    train(args.input_dir, args.tower_dir, args.raw_dir)
+    if bool(args.selection) != bool(args.output_dir):
+        parser.error("Параметры --selection и --output-dir нужны вместе")
+    if args.selection:
+        evaluate_selection(args.selection, args.output_dir, args.input_dir, args.tower_dir, args.raw_dir)
+    else:
+        train(args.input_dir, args.tower_dir, args.raw_dir)

@@ -101,3 +101,18 @@ class EventKeysTest(unittest.TestCase):
                 broken[1, "longitude"] = broken[0, "longitude"]
             with self.assertRaises(ValueError):
                 attach_station_ids(sessions(), broken)
+
+    def test_conflicting_stations(self):
+        # Один абонент отметился на двух известных станциях в одну секунду.
+        frame = sessions().head(6)
+        other = frame.slice(2, 1).with_columns(
+            pl.lit(frame[0, "start_time"]).alias("start_time"),
+            pl.lit(frame[0, "end_time"]).alias("end_time"),
+        )
+        events = pl.concat([frame, other])
+        original = notebook_features(events).sort("event_key")
+        reversed_rows = notebook_features(events.reverse()).sort("event_key")
+        self.assertTrue(original.equals(reversed_rows))
+        self.assertEqual(original.filter(pl.col("start_time") == frame[0, "start_time"])["station_id"].n_unique(), 2)
+        model = UserBehaviorPredictor()
+        self.assertTrue(model.predict(original).equals(model.predict(reversed_rows)))

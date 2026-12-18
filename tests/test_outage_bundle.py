@@ -211,3 +211,19 @@ class CombinedHistoryTest(unittest.TestCase):
         self.assertAlmostEqual(full[MINUTES], 44.318923, places=5)
         self.assertEqual(rows.iloc[-1].status, "closed")
         self.assertTrue(pd.isna(rows.iloc[-1][MINUTES]))
+
+
+class ManifestSchemaTest(unittest.TestCase):
+    def test_exact_internal_paths(self):
+        from src.outage_bundle import verify_bundle
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in BUNDLE_FILES:
+                (root / name).parent.mkdir(exist_ok=True, parents=True)
+                (root / name).write_bytes(b"test")
+            write_manifest(root, 1, 2)
+            info = json.loads((root / MANIFEST).read_text())
+            info["sha256"][ALERTS.name] = _hash(root / ALERTS)
+            (root / MANIFEST).write_text(json.dumps(info))
+            with self.assertRaises(ValueError):
+                verify_bundle(root)

@@ -65,6 +65,8 @@ def verify_bundle(path, files=BUNDLE_FILES):
     info = json.loads((path / MANIFEST).read_text(encoding="utf-8"))
     if info["model_version"] != VERSION:
         raise ValueError("Нужен комплект с первичным прогнозом v1 и пересчётом v2")
+    if set(files) == set(BUNDLE_FILES) and set(info["sha256"]) != {p.as_posix() for p in BUNDLE_FILES}:
+        raise ValueError("Для внутреннего комплекта нужны ровно девять относительных путей")
     for name in files:
         file = path / name
         if not file.is_file() or _hash(file) != info["sha256"].get(name.as_posix()):

@@ -1,13 +1,18 @@
 {
     "algorithm": "KMeans",
     "n_clusters": 2,
+    "cluster_names": {
+        "-1": "Недостаточно данных",
+        "1": "Низкая активность",
+        "0": "Высокая активность"
+    },
     "random_state": 42,
     "total_users": 9739,
     "clustered_users": 9112,
     "unassigned_users": 627,
     "coverage": 0.9356196734777698,
     "silhouette": 0.31969913740238637,
-    "davies_bouldin": 1.343418111513532,
+    "davies_bouldin": 1.3434181115135322,
     "calinski_harabasz": 4374.477064880112,
     "feature_columns": [
         "active_days",
@@ -21,10 +26,5 @@
         "weekend_session_ratio"
     ],
     "sklearn_version": "1.10.0",
-    "pca_explained_variance": 0.6026844876891269,
-    "cluster_names": {
-        "-1": "Недостаточно данных",
-        "1": "Низкая активность",
-        "0": "Высокая активность"
-    }
+    "pca_explained_variance": 0.6026844876891266
 }

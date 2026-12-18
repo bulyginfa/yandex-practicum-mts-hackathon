@@ -45,6 +45,15 @@ class IntegrationDataTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "station_mapping.parquet: не совпали station_id или координаты"):
             integration.mapping(target)
 
+    def test_demo_rejects_incomplete_station_directory(self):
+        examples = self.root / "examples"
+        examples.mkdir()
+        stations = pl.read_parquet(integration.HISTORY / integration.MAPPING)
+        stations.slice(1).write_parquet(examples / integration.MAPPING)
+        with patch.object(integration, "DASH", self.root), patch.object(integration, "load_pairs"):
+            with self.assertRaisesRegex(ValueError, "station_mapping.parquet: не совпали"):
+                integration.demo()
+
     def test_corrupt_table(self):
         source = integration.OUTAGES
         manifest = source / "outage_manifest.json"
@@ -143,3 +152,65 @@ class IntegrationDataTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StagedTransferTest(unittest.TestCase):
+    def setUp(self):
+        from scripts.stage_dashboard import inventory, install
+        self.inventory, self.install = inventory, install
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.stage = Path(folder.name) / "stage"
+        self.root = Path(folder.name) / "dest"
+        self.root.mkdir()
+        for path in ["reports/predictions/sample.parquet", "models/tower_load/metrics.json",
+                     "reports/anomalies/threshold_sensitivity.csv", "reports/outages/outage_manifest.json"]:
+            file = self.stage / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("test")
+        self.expected = inventory(self.stage)
+
+    def test_bad_last_file(self):
+        for name in self.expected:
+            file = self.stage / name
+            before = self.inventory(self.root)
+            file.write_bytes(b"bad")
+            with self.assertRaises(ValueError):
+                self.install(self.stage, self.root, self.expected)
+            self.assertEqual(self.inventory(self.root), before)
+            file.write_text("test")
+
+    def test_rollback(self):
+        original = Path.replace
+        replaced = []
+
+        def fail_second(file, path):
+            replaced.append(path)
+            if len(replaced) == 2:
+                raise OSError("Имитируем отказ записи")
+            return original(file, path)
+
+        with patch.object(Path, "replace", fail_second), self.assertRaises(OSError):
+            self.install(self.stage, self.root, self.expected)
+        self.assertEqual(self.inventory(self.root), {})
+
+    def test_repeat_install(self):
+        self.install(self.stage, self.root, self.expected)
+        before = {p: (self.root / p).stat().st_mtime_ns for p in self.expected}
+        self.assertEqual(self.install(self.stage, self.root, self.expected), [])
+        self.assertEqual(before, {p: (self.root / p).stat().st_mtime_ns for p in self.expected})
+
+    def test_uncommitted_selection_is_not_replay(self):
+        from scripts.stage_dashboard import is_replay
+        with patch("scripts.stage_dashboard.subprocess.run") as run:
+            run.return_value.returncode = 1
+            self.assertFalse(is_replay())
+            run.return_value.returncode = 0
+            self.assertTrue(is_replay())
+
+    def test_reject_other_forest(self):
+        from scripts.stage_dashboard import verify_forest
+        source = self.root / "replacement.joblib"
+        source.write_bytes(b"other model")
+        with patch("scripts.stage_dashboard.check_original"), self.assertRaises(ValueError):
+            verify_forest(source, self.stage / "reports/predictions/sample.parquet")

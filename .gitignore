@@ -66,6 +66,7 @@ catboost_info/
 /data/raw/Shanghai-Telcome-Six-Months-DataSet/*
 !/data/raw/Shanghai-Telcome-Six-Months-DataSet/data_*.xlsx
 !/dashboard/examples/tower_load_demo.parquet
+!/dashboard/examples/station_mapping.parquet
 !/dashboard/reports/anomalies/june_holdout_scores.parquet
 !/dashboard/reports/outages/outage_alerts.parquet
 !/dashboard/reports/outages/outage_updates.parquet
@@ -84,3 +85,6 @@ catboost_info/
 /evidence/
 /experiments/
 /user_behavior/experiments/
+!/dashboard/reports/anomalies/examples.parquet
+!/dashboard/reports/anomalies/changed_flags.parquet
+!/dashboard/reports/anomalies/excluded_train.parquet

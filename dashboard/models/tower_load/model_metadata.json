@@ -92,7 +92,7 @@
         "sampling_modulus": 100,
         "sampling_threshold": 50,
         "random_state": 42,
-        "training_time_sec": 55.42145510000046
+        "training_time_sec": 48.968004291993566
     },
     "hyperparameters": {
         "objective": "regression_l1",
@@ -127,7 +127,7 @@
         "historical_load_available_at_forecast_time": true
     },
     "environment": {
-        "python": "3.12.10",
+        "python": "3.12.3",
         "polars": "2.2.0",
         "numpy": "2.5.5",
         "lightgbm": "4.7.0",
