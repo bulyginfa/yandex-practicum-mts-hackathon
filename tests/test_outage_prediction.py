@@ -119,6 +119,12 @@ class TestOutagePrediction(unittest.TestCase):
         self.assertGreaterEqual(actual["predicted_remaining_minutes"].item(), 0)
         self.assertTrue(0 <= actual["long_outage_probability"].item() <= 1)
 
+    def test_priority_boundary(self):
+        from src.outage_prediction import corrected, raw_threshold
+
+        self.assertGreaterEqual(corrected(raw_threshold(0.5, 3), 3), 0.5)
+        self.assertLess(corrected(np.nextafter(0.75, 0), 3), 0.5)
+
     def test_inclusive_threshold(self):
         predictor = self.predictor
         threshold = predictor.threshold

@@ -146,6 +146,20 @@ class TimelineTest(unittest.TestCase):
         np.testing.assert_allclose(risk, [0.5, 0.2, np.nan])
         np.testing.assert_equal(fallback, [False, True, False])
 
+    def test_no_escalation(self):
+        original = self.history(long_outage_probability=0.01)
+        def shifted(minutes):
+            starts = pd.DatetimeIndex([self.t + pd.Timedelta(minutes=minutes)])
+            times, states = observation_grid(self.t, self.times[-1], starts, self.times[:0])
+            return self.history(self.obs.iloc[:len(times)].assign(status=states), long_outage_probability=.01)
+
+        early, late = shifted(61), shifted(121)
+        pd.testing.assert_frame_equal(early.iloc[:3], late.iloc[:3])
+        self.assertNotEqual(early.iloc[-1].as_of_time, late.iloc[-1].as_of_time)
+        future = self.history(self.obs.iloc[:4].copy(), long_outage_probability=0.01)
+        self.assertEqual(original.is_high_priority.nunique(), 1)
+        pd.testing.assert_frame_equal(original.iloc[:4], future)
+
     def test_priority_locked_when_risk_increases(self):
         rows = self.history(long_outage_probability=0.01)
         self.assertAlmostEqual(rows.long_outage_probability[0], 0.01)

@@ -46,6 +46,16 @@ class SessionDurationPredictor:
             str(self.model_dir / "best_duration_model.cbm")
         )
 
+        self.rmse_weight = self.model_config.get("rmse_weight", 0.0)
+        if self.rmse_weight:
+            path = self.model_dir / "duration_rmse.cbm"
+            if not path.is_file():
+                raise FileNotFoundError(path)
+            self.rmse = CatBoostRegressor()
+            self.rmse.load_model(str(path))
+            if self.rmse.feature_names_ != self.feature_columns:
+                raise ValueError("Признаки второй модели не совпали")
+
         # Проверила соответствие входных признаков
         if self.model.feature_names_ != self.feature_columns:
             raise ValueError(
@@ -115,6 +125,11 @@ class SessionDurationPredictor:
             return np.array([], dtype=np.float64)
 
         predictions = self.model.predict(features)
+
+        if self.rmse_weight:
+            from .duration_experiment import blend_seconds
+
+            return blend_seconds(predictions, self.rmse.predict(features), self.rmse_weight)
 
         # Исключила отрицательные значения длительности
         predictions = np.maximum(predictions, 0)

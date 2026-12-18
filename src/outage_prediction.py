@@ -19,6 +19,20 @@ PREDICTION_COLUMNS = [
 ]
 
 
+def corrected(probability, weight: float):
+    """Вернуть вероятность после взвешивания классов на исходную шкалу."""
+    if not np.isfinite(weight) or weight <= 0:
+        raise ValueError("Вес должен быть положительным")
+    if weight == 1:
+        return probability
+    return probability / (probability + weight * (1 - probability))
+
+
+def raw_threshold(threshold: float, weight: float) -> float:
+    """Обратное преобразование для внутреннего строгого порога CatBoost."""
+    return threshold if weight == 1 else weight * threshold / (1 - threshold + weight * threshold)
+
+
 def as_polars(df):
     """Переводит таблицу в Polars без добавления индекса pandas к признакам."""
     if isinstance(df, pl.DataFrame):
@@ -91,7 +105,9 @@ class OutagePredictor:
         if not 0 < self.threshold < 1:
             raise ValueError("Порог вероятности должен быть между 0 и 1")
         # Неполные данные для основной модели не должны приводить к смене порога.
-        if time_settings.get("method") != "mae_hazard_median" or len(self.feature_columns) != 41:
+        self.method = time_settings.get("method")
+        self.weight = self.settings.get("positive_weight", 1.0)
+        if self.method not in {"mae_hazard_median", "hazard_mean_blend"} or len(self.feature_columns) != 41:
             raise ValueError("Для прогноза нужны ансамбль v1 и 41 признак")
         from .outage_hazard import DiscreteHazard
 
@@ -110,7 +126,7 @@ class OutagePredictor:
         if not np.array_equal(self.classifier.classes_, [0, 1]):
             raise ValueError("Ожидаются классы 0 и 1 для длительного ожидания")
         # В CatBoost используется строгое сравнение, а в ноутбуке граница включена.
-        if self.classifier.get_probability_threshold() != np.nextafter(self.threshold, 0.0):
+        if self.classifier.get_probability_threshold() != np.nextafter(raw_threshold(self.threshold, self.weight), 0.0):
             raise ValueError("Порог классификатора не соответствует настройкам предупреждений")
 
     def predict(self, df):
@@ -130,11 +146,13 @@ class OutagePredictor:
         else:
             minutes = np.maximum(0, self.regressor.predict(values))
             # При первом сигнале риск определяет классификатор, затем — условная кривая.
-            median, _, _ = self.hazard.predict(
+            median, mean, risk = self.hazard.predict(
                 features.to_pandas(), self.settings["long_threshold_minutes"]
             )
             minutes = (minutes + median) / 2
-            probabilities = self.classifier.predict_proba(values)[:, 1]
+            if self.method == "hazard_mean_blend":
+                minutes = (1 - risk) * minutes + risk * mean
+            probabilities = corrected(self.classifier.predict_proba(values)[:, 1], self.weight)
 
         # В ноутбуке сигнал на самой границе получает повышенный приоритет.
         priority = probabilities >= self.threshold

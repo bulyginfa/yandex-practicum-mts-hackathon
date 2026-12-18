@@ -38,6 +38,25 @@ class TestClustering(unittest.TestCase):
 
         cls.valid_mask = get_valid_mask(cls.df)
 
+    def test_assignment_coverage(self):
+        counts = self.predictions["cluster"].value_counts().to_dict()
+        self.assertEqual(counts, {-1: 627, 0: 5240, 1: 3872})
+        self.assertEqual(self.predictions.user_id.nunique(), 9739)
+
+    def test_reordered_profiles(self):
+        path = ROOT / "reports/user_clustering/cluster_profiles_median.csv"
+        profiles = pd.read_csv(path).iloc[::-1].set_index("cluster")
+        self.assertTrue(profiles.index.is_unique)
+        data = self.df.set_index("user_id").join(
+            self.predictions.set_index("user_id")[["cluster"]], validate="1:1"
+        )
+        actual = data.loc[data.cluster >= 0].groupby("cluster")
+        self.assertEqual(set(actual.groups), set(profiles.index))
+        for column in profiles.columns.difference(["users", "cluster_name"]):
+            np.testing.assert_allclose(actual[column].median().sort_index(),
+                                       profiles[column].sort_index(), atol=1e-12, rtol=1e-12)
+        self.assertDictEqual(actual.size().to_dict(), profiles.users.to_dict())
+
     def test_01_model_exists(self):
         self.assertTrue(MODEL_PATH.exists())
 

@@ -61,6 +61,13 @@ class NextStationPredictor:
             str(self.model_dir / self.config["model_file"])
         )
 
+        self.change_model = None
+        if self.config.get("method") == "change_probability":
+            self.change_model = CatBoostClassifier()
+            self.change_model.load_model(str(self.model_dir / self.config["change_model"]))
+            if self.change_model.feature_names_ != self.feature_columns:
+                raise ValueError("Признаки модели смены не совпали")
+
         # Проверила соответствие конфигурации модели
         if self.model.feature_names_ != self.ranking_features:
             raise ValueError(
@@ -405,6 +412,16 @@ class NextStationPredictor:
 
         # Получила оценки кандидатов
         scores = self.model.predict_proba(features)[:, 1]
+
+        if self.change_model is not None:
+            from .station_experiment import change_features, rank_with_change
+
+            inputs = change_features(dataset, self.feature_columns, self.cat_features)
+            probability = self.change_model.predict_proba(inputs)[:, 1]
+            return rank_with_change(
+                pairs.with_columns(pl.Series("score", scores)),
+                dataset.select("event_id").with_columns(pl.Series("p_change", probability))
+            )
 
         # Скорректировала оценки текущей станции
         predictions = (

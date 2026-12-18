@@ -135,14 +135,23 @@ def fallback_threshold(data, columns, end):
     return best_threshold(np.concatenate(labels), np.concatenate(scores))
 
 
-def train_models(data, columns, folder):
+def train_models(data, columns, folder, *, weighted=False, blend=False):
     """Для обучения берём только события с известным к сентябрю исходом."""
     train = data.loc[data.split == "train"]
-    val = data.loc[data.split == "val"]
+    from .outage_experiment import split_validation
+
+    val, _ = split_validation(data)
     x, y = train[columns], train[TARGET].to_numpy()
     long_minutes = float(np.quantile(y, 0.9))
     regressor = CatBoostRegressor(loss_function="MAE", depth=2, iterations=90, **PARAMS).fit(x, y)
-    classifier = fit_classifier(x, y, long_minutes)
+    weight = 1.0
+    if weighted:
+        labels = (y >= long_minutes).astype(int)
+        weight = float((labels == 0).sum() / labels.sum())
+        classifier = CatBoostClassifier(loss_function="Logloss", depth=4, iterations=91,
+                                        class_weights=[1., weight], **PARAMS).fit(x, labels)
+    else:
+        classifier = fit_classifier(x, y, long_minutes)
     shared = {
         "feature_columns": columns,
         "silence_minutes": 120,
@@ -160,16 +169,18 @@ def train_models(data, columns, folder):
         "target": TARGET,
         "target_unit": "minutes",
         "model_params": regressor.get_params(),
-        "method": "mae_hazard_median",
+        "method": "hazard_mean_blend" if blend else "mae_hazard_median",
         "hazard_model": "outage_hazard.cbm",
         "hazard_params": hazard.model.get_params(),
     }
+    from .outage_prediction import corrected, raw_threshold
+
     threshold = best_threshold(
-        val[TARGET].to_numpy() >= long_minutes, classifier.predict_proba(val[columns])[:, 1]
+        val[TARGET].to_numpy() >= long_minutes, corrected(classifier.predict_proba(val[columns])[:, 1], weight)
     )
 
     # CatBoost использует строгое сравнение, в интерфейсе порог включён.
-    classifier.set_probability_threshold(float(np.nextafter(threshold, 0.0)))
+    classifier.set_probability_threshold(float(np.nextafter(raw_threshold(threshold, weight), 0.0)))
     regressor.save_model(str(folder / "outage_model.cbm"))
     classifier.save_model(str(folder / "outage_classifier.cbm"))
     save_config(folder / "outage_model_config.json", settings)
@@ -180,7 +191,8 @@ def train_models(data, columns, folder):
             "target": "is_long_outage",
             "source_target": TARGET,
             "probability_threshold": threshold,
-            "selection": {"split": "val", "threshold_metric": "F1"},
+            "positive_weight": weight,
+            "selection": {"split": "tune", "threshold_metric": "F1"},
             "time_model": "outage_model.cbm",
             "model_params": classifier.get_params(),
             "reason_settings": {
