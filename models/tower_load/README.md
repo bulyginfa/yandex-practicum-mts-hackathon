@@ -235,7 +235,7 @@ tests/
 ├── test_load_evaluation.py
 └── test_tower_load.py
 
-requirements-tower-load.txt
+requirements.txt
 ```
 
 ### Описание ноутбуков
@@ -259,8 +259,8 @@ requirements-tower-load.txt
 каждой соответствует свой `station_id`.
 
 Модули нагрузки и кластеризации используют одну копию этих двух файлов.
-Подготовьте среду №2–4 по [общей инструкции](../../README.md).
-Из корня объединённого проекта выполните:
+Подготовьте общее окружение по [инструкции проекта](../../README.md#подготовка).
+Из корня объединённого проекта выполните
 
 ```bash
 python scripts/prepare_integration.py shared
@@ -293,25 +293,8 @@ python scripts/prepare_integration.py shared
 - Joblib;
 - psutil.
 
-Создание виртуального окружения в Windows PowerShell:
-
-```powershell
-python -m venv .venv
-```
-
-Активация окружения:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Установка зависимостей:
-
-```powershell
-python -m pip install -r requirements-tower-load.txt
-```
-
-В VS Code необходимо выбрать интерпретатор Python и Jupyter kernel созданного виртуального окружения.
+Зависимости входят в корневой [requirements.txt](../../requirements.txt).
+В VS Code выберите интерпретатор Python и ядро Jupyter из того же окружения, что и в разделе 7.1.
 
 ### 7.3. Порядок запуска
 
@@ -556,9 +539,8 @@ print(result)
 
 ### 9.3. Проверка воспроизводимости прогнозирования
 
-Для проверки воспроизводимости создала отдельное чистое
-виртуальное окружение Python 3.12.10 и установила зависимости
-из `requirements-tower-load.txt`.
+При первоначальной проверке воспроизводимости использовала чистое
+виртуальное окружение Python 3.12.10 с зависимостями модуля нагрузки.
 
 Проверка зависимостей через `pip check` не выявила конфликтов.
 
@@ -612,14 +594,14 @@ python -m unittest discover -s tests -p "test_tower_load.py" -v
 | Чистое окружение без Pandas | 14 | 1 | 0 |
 | Проверочное окружение с Pandas | 15 | 0 | 0 |
 
-В [зависимостях дашборда](../../dashboard/requirements-dashboard.txt) уже указан Pandas.
+В [общие зависимости](../../requirements.txt) входит Pandas, поэтому доступны все 15 тестов.
 
 ### 9.5. Интеграция с дашбордом
 
 Страница «Нагрузка» использует копии модуля `src/tower_load.py` и четырёх
 файлов модели в `dashboard/models/tower_load/`. Команда
-`python scripts/prepare_integration.py demo` из корня проекта в окружении №2–4 сверяет
-SHA-256 этих пяти файлов и `requirements-tower-load.txt` с оригиналами.
+`python scripts/prepare_integration.py demo` из корня проекта сверяет
+SHA-256 этих пяти файлов с оригиналами.
 
 Контрольный пример содержит 48 последовательных получасов станции 1500
 за 1 октября 2014 года. [Тест страницы](../../dashboard/tests/test_dashboard.py)

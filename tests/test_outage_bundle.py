@@ -5,6 +5,8 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
 
 import pandas as pd
 import polars as pl
@@ -107,6 +109,15 @@ class DeliveryTest(unittest.TestCase):
             file.name: manifest["sha256"][file.as_posix()] for file in (ALERTS, UPDATES)
         }
         (self.destination / MANIFEST.name).write_text(json.dumps(manifest))
+
+    def test_bundle_includes_project_requirements(self):
+        from src.train_outage import package_dashboard
+
+        archive = self.root / "outage_bundle.zip"
+        with patch("src.train_outage.verify_predictions"):
+            package_dashboard(self.root, archive)
+        with ZipFile(archive) as bundle:
+            self.assertEqual(bundle.read("requirements.txt"), (ROOT / "requirements.txt").read_bytes())
 
     def test_delivery_matches_both_manifests_and_is_repeatable(self):
         manifests = [self.root / MANIFEST, self.destination / MANIFEST.name]

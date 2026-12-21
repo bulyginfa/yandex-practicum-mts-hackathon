@@ -74,6 +74,16 @@ class NextStationPredictor:
                 "Конфигурация признаков не соответствует модели"
             )
 
+    @staticmethod
+    def validate_user_ids(user_ids: pl.Series) -> None:
+        """Проверяем идентификаторы до преобразования числового NaN в строку."""
+        if user_ids.dtype.is_float() and not user_ids.is_finite().all():
+            raise ValueError("В столбце user_id недопустимы NaN и бесконечные значения")
+
+        # Пробелы убираем только для проверки. Историю ищем по исходному ID.
+        if user_ids.null_count() or (user_ids.cast(pl.String).str.strip_chars() == "").any():
+            raise ValueError("Укажите непустой user_id для каждой строки")
+
     def prepare_input(self, data):
         """Подготовка входных пользовательских признаков"""
 
@@ -100,6 +110,7 @@ class NextStationPredictor:
 
         # Исключила целевые и вспомогательные переменные
         data = data.select(self.feature_columns)
+        self.validate_user_ids(data["user_id"])
 
         # Привела идентификаторы станций к единому типу
         station_columns = [
@@ -130,11 +141,6 @@ class NextStationPredictor:
             pl.col("latitude", "longitude").cast(pl.Float64),
             pl.col(station_columns).cast(self.station_dtype)
         )
-
-        if data["user_id"].null_count() > 0:
-            raise ValueError(
-                "Идентификатор пользователя должен быть известен"
-            )
 
         # Присвоила идентификаторы в исходном порядке
         return data.with_row_index("event_id")

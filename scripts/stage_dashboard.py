@@ -11,6 +11,8 @@ from tempfile import TemporaryDirectory
 import polars as pl
 from polars.testing import assert_frame_equal
 
+from src.outage_bundle import verify_predictions
+
 from . import prepare_integration as integration
 from .freeze_models import digest, read_selection
 from .prepare_integration import DASH, DATA, PROFILES, ROOT, SAMPLES, SUMMARY, check_original
@@ -129,7 +131,7 @@ def is_replay():
                           cwd=ROOT, capture_output=True).returncode == 0
 
 
-def stage_dashboard(audit: Path, destination: Path, *, behavior_python=None, outage_python=None) -> Path:
+def stage_dashboard(audit: Path, destination: Path) -> Path:
     """Сборка не меняет дашборд. Каталог для проверки содержит и внутренние файлы №5."""
     replay = is_replay()
     selection = ROOT / "config/selection.json" if replay else audit / "selected/selection.json"
@@ -141,7 +143,7 @@ def stage_dashboard(audit: Path, destination: Path, *, behavior_python=None, out
         for key in choice["files"]:
             sources[Path(key)] = selected / key
 
-    integration.check_behavior(behavior_python or os.environ["P1"])
+    integration.check_behavior()
     export = Path("user_behavior/reports/predictions/dashboard")
     for name in [Path(SUMMARY), *SAMPLES]:
         target = DASH / "reports" / name
@@ -184,9 +186,7 @@ def stage_dashboard(audit: Path, destination: Path, *, behavior_python=None, out
         sources[target] = target if replay else june / name
 
     outage = audit / "outage"
-    subprocess.run([outage_python or os.environ["P5"], "-c",
-                    "from src.outage_bundle import verify_predictions; from pathlib import Path; "
-                    "import sys; verify_predictions(Path(sys.argv[1]))", str(outage)], cwd=ROOT, check=True)
+    verify_predictions(outage)
     manifest = json.loads((outage / DATA / MANIFEST).read_text())
     if (manifest["events"], manifest["updates"]) != (631, 3106):
         raise ValueError("Неполная выгрузка №5")
@@ -233,14 +233,11 @@ def stage_dashboard(audit: Path, destination: Path, *, behavior_python=None, out
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audit", type=Path, required=True)
-    parser.add_argument("--behavior-python", required=True)
-    parser.add_argument("--outage-python", required=True)
     parser.add_argument("--reviewed-sha", help="SHA-256 проверенной описи для первого обновления")
     args = parser.parse_args()
     audit = args.audit.resolve()
     os.chdir(ROOT)
-    stage = stage_dashboard(audit, audit / "staged", behavior_python=args.behavior_python,
-                            outage_python=args.outage_python)
+    stage = stage_dashboard(audit, audit / "staged")
     expected = inventory(stage)
     manifest = audit / "staged.json"
     if manifest.exists() and json.loads(manifest.read_text()) != expected:

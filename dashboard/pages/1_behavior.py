@@ -22,6 +22,7 @@ BEHAVIOR_ROOT = PROJECT_ROOT / "user_behavior"
 REPORTS = DASHBOARD_ROOT / "reports"
 
 MAX_PREDICTION_ROWS = 10_000
+CANDIDATES_LABEL = "Кандидаты (до 3)"
 
 
 def load_summary(path):
@@ -239,7 +240,7 @@ st.dataframe(
         "predicted_duration_sec": "Прогноз, с",
         "next_station_id": "Следующая станция",
         "pred_station": "Прогноз",
-        "top3_stations": "Три кандидата"
+        "top3_stations": CANDIDATES_LABEL
     }
 )
 
@@ -258,8 +259,7 @@ st.write(
 st.caption(
     "Требуется 50 входных признаков. "
     "Предобработка исходных событий выполняется отдельно. "
-    "Для совместного прогнозирования текущая станция "
-    "должна быть известна."
+    "Для каждой строки нужны непустой user_id и известная текущая станция."
 )
 
 uploaded_file = st.file_uploader(
@@ -323,13 +323,8 @@ if uploaded_file is not None:
                 "у всех наблюдений"
             )
 
-        # Проверила наличие идентификаторов пользователей
-        if data["user_id"].null_count() > 0:
-
-            raise ValueError(
-                "Идентификаторы пользователей "
-                "не должны содержать пропуски"
-            )
+        # Проверяем весь файл до выбора отдельного наблюдения.
+        predictor.station_predictor.validate_user_ids(data["user_id"])
 
         st.success(
             f"Загружено наблюдений: {data.height}"
@@ -476,16 +471,12 @@ if uploaded_file is not None:
                         "Прогнозируется сохранение текущей станции"
                     )
 
-                st.subheader("Три станции-кандидата")
+                candidates = row["top3_stations"]
+                st.subheader(f"Станции-кандидаты ({len(candidates)})")
 
                 top_stations = pd.DataFrame({
-                    "Позиция": list(
-                        range(
-                            1,
-                            len(row["top3_stations"]) + 1
-                        )
-                    ),
-                    "ID станции": row["top3_stations"]
+                    "Позиция": range(1, len(candidates) + 1),
+                    "ID станции": candidates
                 })
 
                 st.dataframe(
@@ -531,7 +522,7 @@ if uploaded_file is not None:
                         "predicted_duration_sec": "Длительность, с",
                         "predicted_duration_min": "Длительность, мин",
                         "pred_station": "Следующая станция",
-                        "top3_stations": "Три кандидата",
+                        "top3_stations": CANDIDATES_LABEL,
                         "predicted_station_change": "Смена станции"
                     }
                 )

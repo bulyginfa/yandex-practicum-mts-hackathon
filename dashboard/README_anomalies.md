@@ -29,7 +29,7 @@
 
 ## Повторный расчёт
 
-После подготовки сессий в №02 выполните из каталога `dashboard` в среде №2–4, указав каталог результатов в `AUDIT`.
+После подготовки сессий в №02 укажите каталог результатов в `AUDIT`. Выполните команды из каталога `dashboard/` в [окружении проекта](../README.md#подготовка).
 
 ```bash
 python -m src.check_june --input ../user_behavior/data/interim --mode reference --output "$AUDIT/june-reference"
