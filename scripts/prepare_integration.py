@@ -27,7 +27,6 @@ ARCHIVE = "Shanghai-Telcome-Six-Months-DataSet"
 ZIP_SHA = "2befb86ce82bb5fc4ec17c95c5db3ff5e3cc563b11f06f81ac7c6adbd7d90edb"
 LOAD_FILES = [
     Path("src/tower_load.py"),
-    Path("requirements-tower-load.txt"),
     *(Path("models/tower_load") / name for name in (
         "lightgbm_tower_load.txt", "feature_config.json", "model_metadata.json", "metrics.json"
     )),
@@ -230,7 +229,7 @@ def demo():
         check_original(path)
         if pl.read_parquet(path).height != 100:
             raise ValueError(f"{path}: ожидаются 100 примеров")
-    print("Сверены 6 пар №2, примеры №1 и №2, сводка №3 и обе таблицы №5")
+    print(f"Сверены {len(LOAD_FILES)} пар №2, примеры №1 и №2, сводка №3 и обе таблицы №5")
 
 
 def check_cluster_reports():
@@ -257,16 +256,14 @@ def check_cluster_reports():
     return profiles, metrics
 
 
-def check_behavior(behavior_python):
+def check_behavior():
     # Изолируем пакет src участника №1 от одноимённых каталогов в корне и дашборде.
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     verify = ("from src.evaluation import verify_examples; "
               "from pathlib import Path; verify_examples(Path('reports'), Path('reports/predictions/dashboard'))")
-    if os.path.dirname(behavior_python):
-        behavior_python = os.path.abspath(behavior_python)
     result = subprocess.run(
-        [behavior_python, "-c", verify], cwd=BEHAVIOR, env=env, capture_output=True, text=True,
+        [sys.executable, "-c", verify], cwd=BEHAVIOR, env=env, capture_output=True, text=True,
     )
     if result.returncode:
         raise ValueError(f"{BEHAVIOR / 'reports' / SUMMARY}: сверка прогнозов №1 не прошла\n{result.stderr}")
@@ -287,9 +284,9 @@ def check_assignments(assignments, profiles, metrics):
         raise ValueError(f"{DASH / assignments}: назначения отличаются от {assignments}")
 
 
-def dashboard(outage_python, retrained, behavior_python=sys.executable):
+def dashboard(*, retrained=False):
     profiles, metrics = check_cluster_reports()
-    check_behavior(behavior_python)
+    check_behavior()
     pairs = load_pairs(retrained)
     reports = BEHAVIOR / "reports"
     export = reports / "predictions/dashboard"
@@ -302,11 +299,11 @@ def dashboard(outage_python, retrained, behavior_python=sys.executable):
     pairs.append((assignments, DASH / assignments))
 
     def verify_outages():
+        from src.outage_bundle import deliver_reports, verify_predictions
+
         check_original(OUTAGES / "outage_manifest.json")
-        env = os.environ.copy()
-        env.pop("PYTHONPATH", None)
-        subprocess.run([outage_python, "-m", "src.outage_bundle", "--dashboard-dir", str(OUTAGES)],
-                       cwd=ROOT, env=env, check=True)
+        verify_predictions(ROOT)
+        deliver_reports(ROOT, OUTAGES)
 
     deliver(pairs, update=retrained, before_copy=verify_outages)
 
@@ -314,8 +311,6 @@ def dashboard(outage_python, retrained, behavior_python=sys.executable):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("demo", "raw", "shared", "history", "dashboard"))
-    parser.add_argument("--behavior-python", help="Интерпретатор отдельной среды №1")
-    parser.add_argument("--outage-python", help="Интерпретатор отдельной среды №5")
     parser.add_argument("--retrained", action="store_true", help="Передать новый расчёт в дашборд")
     args = parser.parse_args()
     if sys.version_info[:2] != (3, 12) or pl.__version__ != "2.2.0":
@@ -324,12 +319,10 @@ def main():
     sys.path.insert(0, str(ROOT))
     try:
         if args.stage == "dashboard":
-            if not args.outage_python:
-                parser.error("Для dashboard укажите --outage-python")
-            dashboard(args.outage_python, args.retrained, args.behavior_python or sys.executable)
+            dashboard(retrained=args.retrained)
         else:
-            if args.retrained or args.outage_python or args.behavior_python:
-                parser.error("Параметры передачи приложения допустимы только для dashboard")
+            if args.retrained:
+                parser.error("--retrained допустим только для dashboard")
             {"demo": demo, "raw": raw, "shared": shared, "history": history}[args.stage]()
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError, pl.exceptions.PolarsError) as error:
         parser.exit(1, f"{args.stage}: {error}\n")

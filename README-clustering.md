@@ -27,7 +27,7 @@
 
 При формировании признаков сохранили все очищенные сессии и всех пользователей. В файлах за июнь–ноябрь 2014 года у 898 пользователей нашлось 1 114 сессий, начавшихся 31 мая. Первая сессия началась 31 мая в 23:00:00, последняя — 30 ноября в 23:56:40.
 
-Выполните этап №1 по [общей инструкции](README.md). Команда `python scripts/prepare_integration.py shared` из корня проекта в среде №2–4 проверяет справочник и передаёт оба файла из `user_behavior/data/processed/`. Сессии и назначения пользователей остаются локальными.
+Выполните этап №1 по [общей инструкции](README.md). Команда `python scripts/prepare_integration.py shared` из корня проекта проверяет справочник и передаёт оба файла из `user_behavior/data/processed/`. Сессии и назначения пользователей остаются локальными.
 
 ### 3. Формирование признаков
 
@@ -197,21 +197,12 @@ PCA используется только для визуализации.
         clustering_feature_quality.json
         clustering_final_metrics.json
         figures/
-    requirements-clustering.txt
+    requirements.txt
     README-clustering.md
 
 ### 10. Установка зависимостей
 
-Рекомендуемая версия Python: 3.12.
-
-Создание окружения с помощью Conda:
-
-    conda create -n mts-clustering python=3.12 pip
-    conda activate mts-clustering
-
-Установка зависимостей:
-
-    python -m pip install -r requirements-clustering.txt
+Подготовьте общее окружение Python 3.12 по [инструкции проекта](README.md#подготовка). Все зависимости кластеризации входят в [requirements.txt](requirements.txt).
 
 ### 11. Воспроизведение результатов
 

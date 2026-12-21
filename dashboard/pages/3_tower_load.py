@@ -110,7 +110,7 @@ if sample is not None:
         from lightgbm.basic import LightGBMError
         from src.tower_load import TowerLoadPredictor
     except ImportError:
-        st.error("Для прогноза установи зависимости из requirements-tower-load.txt.")
+        st.error("Для прогноза установите зависимости из requirements.txt в корне проекта.")
         st.stop()
     except OSError:
         st.error("Не удалось загрузить системные библиотеки LightGBM. Проверьте установку "

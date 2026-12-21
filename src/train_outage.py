@@ -253,7 +253,7 @@ def package_dashboard(stage, archive):
     verify_predictions(stage)
     files = [
         "README-outage.md",
-        "requirements-outage.txt",
+        "requirements.txt",
         "src/alerts.py",
         "src/outage_paths.py",
         "src/outage_prediction.py",

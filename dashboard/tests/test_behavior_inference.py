@@ -1,10 +1,13 @@
 import io
+import json
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import polars as pl
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 
@@ -29,13 +32,17 @@ class BehaviorInferenceTests(unittest.TestCase):
             processed_dir=PROJECT_ROOT / "user_behavior/data/processed"
         )
 
-        # Получила известные станции из общего справочника
-        stations = (
-            cls.predictor.station_predictor.station_mapping
-            .sort("station_id")
-            .head(3)
+        stations = cls.predictor.station_predictor.station_mapping.sort("station_id")
+        cls.data = cls.make_observations(stations.head(3))
+        cls.expected = cls.predictor.predict(cls.data)
+
+        # У нового пользователя на станции №45 два кандидата, на №200 — один.
+        cls.short_lists = cls.make_observations(
+            stations.filter(pl.col("station_id").is_in([45, 200]))
         )
 
+    @classmethod
+    def make_observations(cls, stations):
         # Сформировала синтетические наблюдения
         rows = []
 
@@ -101,7 +108,7 @@ class BehaviorInferenceTests(unittest.TestCase):
             rows.append(row)
 
         # Привела признаки к формату обучающих данных
-        cls.data = pl.DataFrame(rows).with_columns(
+        return pl.DataFrame(rows).with_columns(
             pl.col(
                 "station_id",
                 "station_lag_1",
@@ -142,8 +149,6 @@ class BehaviorInferenceTests(unittest.TestCase):
                 "historical_duration_mean_log"
             ).cast(pl.Float32)
         ).select(cls.predictor.feature_columns)
-
-        cls.expected = cls.predictor.predict(cls.data)
 
     @staticmethod
     def parquet_bytes(data):
@@ -272,6 +277,70 @@ class BehaviorInferenceTests(unittest.TestCase):
         )
 
         self.assertTrue(app.get("download_button"))
+
+    def test_invalid_user_id_blocks_upload_and_clears_result(self):
+        # Вторая строка должна проверяться, даже если выбрана только первая.
+        for ids in (["u", None], ["u", ""], ["u", " \t\n"], [1.0, np.nan], [1.0, np.inf]):
+            with self.subTest(ids=ids):
+                app = self.upload(self.page(), self.data)
+                app.button(key="behavior_predict").click().run()
+                self.assertIn("behavior_result", app.session_state)
+
+                invalid = self.data.head(2).with_columns(pl.Series("user_id", ids))
+                app.file_uploader[0].upload(
+                    "invalid.parquet", self.parquet_bytes(invalid)
+                ).run()
+
+                self.assertTrue(app.error)
+                self.assertIn("user_id", app.error[0].value)
+                self.assertFalse(any(button.key == "behavior_predict" for button in app.button))
+                self.assert_no_prediction(app)
+
+    def test_station_predictor_rejects_invalid_user_id(self):
+        for user_id in (None, "", "   ", np.nan, -np.inf):
+            with self.subTest(user_id=user_id):
+                data = self.data.head(1).with_columns(pl.lit(user_id).alias("user_id"))
+                with self.assertRaisesRegex(ValueError, "user_id"):
+                    self.predictor.predict_next_station(data)
+
+    def test_numeric_zero_and_leading_zeros_are_valid_user_ids(self):
+        for user_id in (0, "001"):
+            with self.subTest(user_id=user_id):
+                data = self.data.head(1).with_columns(pl.lit(user_id).alias("user_id"))
+                prepared = self.predictor.station_predictor.prepare_input(data)
+                self.assertEqual(prepared["user_id"][0], str(user_id))
+                app = self.upload(self.page(), data)
+                app.button(key="behavior_predict").click().run()
+                self.assertFalse(app.error)
+                self.assertTrue(app.get("download_button"))
+
+    def test_single_prediction_shows_actual_candidate_count(self):
+        for index, candidates in enumerate(([45, 2483], [200])):
+            with self.subTest(candidates=candidates):
+                data = self.short_lists.slice(index, 1)
+                app = self.upload(self.page(), data)
+                app.button(key="behavior_predict").click().run()
+                self.assertFalse(app.exception)
+                self.assertFalse(app.error)
+                shown = app.dataframe[-1].value["ID станции"].tolist()
+                expected = self.predictor.predict_next_station(data)
+                self.assertCountEqual(shown, candidates)
+                self.assertEqual(shown, expected["top3_stations"].to_list()[0])
+                self.assertIn(f"({len(candidates)})", app.subheader[-1].value)
+
+    def test_batch_keeps_short_candidate_lists_in_export(self):
+        app = self.upload(self.page(), self.short_lists)
+        app.radio(key="behavior_prediction_mode").set_value("Все наблюдения").run()
+        # Читаем именно те байты, которые получает кнопка скачивания.
+        with patch.object(st, "download_button", wraps=st.download_button) as download:
+            app.button(key="behavior_predict").click().run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.error)
+        exported = pl.read_parquet(io.BytesIO(download.call_args.kwargs["data"]))
+        self.assertEqual(exported["top3_stations"].list.len().to_list(), [2, 1])
+        self.assert_predictions_equal(exported, self.predictor.predict(self.short_lists))
+        columns = json.loads(app.dataframe[-1].proto.columns)
+        self.assertIn("до 3", columns["top3_stations"]["label"])
 
     def test_missing_features(self):
         # Проверила отсутствие обязательного признака

@@ -129,5 +129,5 @@ class AcceptanceTest(unittest.TestCase):
         args = shlex.split(next(line for line in doc.splitlines() if "--dashboard-dir" in line))
         self.assertIn("--bundle", args)
         self.assertEqual(args[args.index("--bundle") + 1], "$AUDIT/outage")
-        self.assertEqual(args[0], "$P5")
+        self.assertEqual(args[:3], ["python", "-m", "src.outage_bundle"])
         self.assertIn("### Подготовка данных и обучение из репозитория", doc)

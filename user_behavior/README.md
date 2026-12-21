@@ -162,7 +162,6 @@ user_behavior/
 │   ├── test_session_prediction.py
 │   ├── test_station_experiment.py
 │   └── test_user_behavior_predictor.py
-├── requirements.txt
 ├── .gitignore
 └── README.md
 ```
@@ -173,9 +172,9 @@ user_behavior/
 
 ## 7. Установка зависимостей
 
-Для модуля нужна отдельная среда Python 3.12. Выполняйте команды и примеры из каталога `user_behavior/` без сторонних путей в `PYTHONPATH`. В корне и в дашборде есть свои пакеты `src`. Для модели длительности нужно скачать веса через Git LFS по [инструкции проекта](../README.md).
+По [инструкции проекта](../README.md#подготовка) загрузите веса через Git LFS и подготовьте общее окружение Python 3.12. Зависимости всех модулей собраны в корневом [requirements.txt](../requirements.txt).
 
-Пример установки в PowerShell для Windows
+Если работаете в Windows, для установки из PowerShell перейдите в корень репозитория и выполните
 
 ```powershell
 py -3.12 -m venv .venv
@@ -183,6 +182,8 @@ py -3.12 -m venv .venv
 python -m pip install -r requirements.txt
 python -m pip check
 ```
+
+Для примеров и тестов модуля перейдите в каталог `user_behavior/` и оставьте `PYTHONPATH` пустым. В корне проекта и в дашборде есть свои пакеты `src`.
 
 ## 8. Использование обученных моделей
 
@@ -355,7 +356,7 @@ python tests/test_user_behavior_predictor.py
 
 Для [полной проверки от ZIP](../README.md) используйте отдельный чистый клон. В нём №08 обновляет итоговые CSV и JSON. Исходные данные, таблицы переходов и примеры для дашборда содержат идентификаторы абонентов. Храните их и результаты запуска в закрытом доступе до согласования условий распространения.
 
-Запускайте [сценарий полной проверки](../scripts/verify_e2e.sh) из корня проекта после настройки трёх окружений. Для модуля поведения нужны Python из `$P1`, ядро `mts` и абсолютные пути к архиву (`ZIP`) и новому каталогу результатов (`AUDIT`). Сценарий задаёт `MTS_MODE=replay` и `MTS_SELECTION` с путём к [выбранным моделям](../config/selection.json). Без режима `replay` ноутбуки №05–07 по умолчанию ожидают файлы отдельного эксперимента `$AUDIT/protocol.json` и `$AUDIT/protocol.sha256`.
+Запускайте [сценарий полной проверки](../scripts/verify_e2e.sh) из корня проекта в активном окружении. Укажите абсолютные пути к архиву (`ZIP`) и новому каталогу результатов (`AUDIT`). Сценарий сам настраивает ядро Jupyter, задаёт `MTS_MODE=replay` и `MTS_SELECTION` с путём к [выбранным моделям](../config/selection.json). Без режима `replay` ноутбуки №05–07 по умолчанию ожидают файлы отдельного эксперимента `$AUDIT/protocol.json` и `$AUDIT/protocol.sha256`.
 
 1. №01–04 читают данные из `data/raw/Shanghai-Telcome-Six-Months-DataSet.zip` и готовят в `data/processed/` выборки `session_duration_dataset.parquet` и `next_station_dataset.parquet`.
 2. №08 загружает выбранные модели и сохраняет полные прогнозы в `reports/predictions/`. После этого можно выполнить проверки из раздела 10.

@@ -4,10 +4,10 @@ set -euo pipefail
 unset PYTHONPATH MTS_DURATION_CHECKPOINT MTS_RENDER_ONLY MTS_SELECTION
 mode="${1:-}"
 [[ "$mode" == demo || "$mode" == full ]] || { echo "Ожидается demo или full"; exit 2; }
-: "${P234:?}" "${AUDIT:?}"
-[[ "$AUDIT" == /* && "$P234" == /* && -f scripts/check_e2e.py ]]
+: "${AUDIT:?}"
+[[ "$AUDIT" == /* && -f scripts/check_e2e.py ]]
 mkdir -p "$AUDIT"
-"$P234" -m scripts.check_e2e begin "$AUDIT"
+python -m scripts.check_e2e begin "$AUDIT"
 # По умолчанию нужен чистый клон. До коммита можно сверить снимок в отдельной копии.
 if [[ -n "${MTS_INPUT_TREE:-}" ]]; then
     test "$(git write-tree)" = "$MTS_INPUT_TREE"
@@ -22,120 +22,120 @@ export POLARS_MAX_THREADS=3 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 MKL_NUM_THR
 mkdir -p "$IPYTHONDIR" "$MPLCONFIGDIR" "$JUPYTER_RUNTIME_DIR"
 git rev-parse HEAD | tee "$AUDIT/revision.txt"
 git lfs fsck
-"$P234" -m pip check
+python -m pip check
 run_tests() {
-    local suite="$1" dir="$2" py="$3"
-    shift 3
-    (cd "$dir" && "$py" "$@") 2>&1 | tee "$AUDIT/$suite.log"
-    "$P234" -m scripts.check_e2e log "$AUDIT/$suite.log"
+    local suite="$1" dir="$2"
+    shift 2
+    (cd "$dir" && python "$@") 2>&1 | tee "$AUDIT/$suite.log"
+    python -m scripts.check_e2e log "$AUDIT/$suite.log"
 }
 suite() {
-    run_tests "$1" "$2" "$3" -m unittest discover -s tests -p "test_${4:-$1}.py" -v -k test
+    run_tests "$1" "$2" -m unittest discover -s tests -p "test_${3:-$1}.py" -v -k test
 }
 books() (
     cd "$1"
-    local py="$2" file
-    shift 2
+    local file
+    shift
     mkdir -p executed
     for file in "$@"; do
-        "$py" -m nbconvert --execute --to notebook --ExecutePreprocessor.kernel_name=mts \
+        python -m nbconvert --execute --to notebook --ExecutePreprocessor.kernel_name=mts \
             --ExecutePreprocessor.timeout=-1 --output-dir="$PWD/executed" "$file"
     done
 )
 check_import() (
     cd "$1"
-    "$2" -c 'from pathlib import Path
+    python -c 'from pathlib import Path
 from importlib import import_module
 import sys
 for name in sys.argv[1:]:
     path = Path(import_module("src." + name).__file__).resolve()
     assert path.parent == Path.cwd() / "src", path
-    print(path)' "${@:3}"
+    print(path)' "${@:2}"
 )
 behavior_tests() {
     local name
     for name in session_prediction next_station user_behavior_predictor; do
-        run_tests "$1$name" user_behavior "$P1" "tests/test_$name.py"
+        run_tests "$1$name" user_behavior "tests/test_$name.py"
     done
 }
 deliver() {
-    "$P234" -m scripts.stage_dashboard --audit "$AUDIT" --behavior-python "$P1" --outage-python "$P5"
+    python -m scripts.stage_dashboard --audit "$AUDIT"
 }
-check_import . "$P234" tower_load clustering
-check_import dashboard "$P234" tower_load
-"$P234" scripts/prepare_integration.py demo
+check_import . tower_load clustering
+check_import dashboard tower_load
+python scripts/prepare_integration.py demo
 if [[ "$mode" == full ]]; then
-    : "${P1:?}" "${P5:?}" "${ZIP:?}"
-    [[ "$P1" == /* && "$P5" == /* && "$ZIP" == /* ]]
+    : "${ZIP:?}"
+    [[ "$ZIP" == /* && -f "$ZIP" ]]
     export MTS_SELECTION="$PWD/config/selection.json"
-    "$P1" -m pip check
-    "$P5" -m pip check
-    check_import user_behavior "$P1" session_prediction next_station
-    check_import . "$P5" outage_bundle
+    # Ядро привязано к активному Python только на время этого запуска.
+    export JUPYTER_PATH="$AUDIT/share/jupyter"
+    python -m ipykernel install --prefix "$AUDIT" --name mts
+    check_import user_behavior session_prediction next_station
+    check_import . outage_bundle
     mkdir -p user_behavior/data/raw
     cp "$ZIP" user_behavior/data/raw/Shanghai-Telcome-Six-Months-DataSet.zip
-    "$P234" scripts/prepare_integration.py raw
-    (cd user_behavior && books . "$P1" notebooks/0[1-4]_*.ipynb)
-    (cd user_behavior && books . "$P1" notebooks/08_*.ipynb)
+    python scripts/prepare_integration.py raw
+    (cd user_behavior && books . notebooks/0[1-4]_*.ipynb notebooks/08_*.ipynb)
     behavior_tests before-
     mkdir -p "$AUDIT/first/predictions"
     cp user_behavior/reports/user_behavior_final_summary.json "$AUDIT/first/"
     cp user_behavior/reports/predictions/*_test_predictions.parquet "$AUDIT/first/predictions/"
     mv user_behavior/executed/08_model_evaluation.ipynb user_behavior/executed/first_08_model_evaluation.ipynb
-    (cd user_behavior && books . "$P1" notebooks/0[5-8]_*.ipynb)
+    (cd user_behavior && books . notebooks/0[5-8]_*.ipynb)
     behavior_tests ""
-    "$P234" -m scripts.check_e2e compare "$AUDIT"
-    (cd user_behavior && "$P1" -c 'from pathlib import Path
+    python -m scripts.check_e2e compare "$AUDIT"
+    (cd user_behavior && python -c 'from pathlib import Path
 from src.evaluation import export_dashboard
 export_dashboard(Path("reports"), Path("reports/predictions/dashboard"))')
     for test in event_keys duration_experiment station_experiment dashboard_sample; do
-        suite "$test" user_behavior "$P1"
+        suite "$test" user_behavior
     done
-    "$P234" scripts/prepare_integration.py shared
-    books . "$P234" notebooks/tower_load_{eda,features}.ipynb
-    "$P234" scripts/prepare_integration.py history
-    suite before-tower . "$P234" tower_load
-    books . "$P234" notebooks/tower_load_modeling.ipynb
-    suite tower . "$P234" tower_load
-    "$P234" src/inspect_clustering_data.py
-    "$P234" src/build_user_features.py
-    run_tests before-clustering . "$P234" tests/test_clustering.py
-    for file in train_clustering compare_clustering clustering; do "$P234" "src/$file.py"; done
-    run_tests clustering . "$P234" tests/test_clustering.py
-    books . "$P5" notebooks/outage_{eda,detection,features}.ipynb
-    "$P5" -m src.train_outage --selection "$MTS_SELECTION" --output-dir "$AUDIT/outage"
-    books . "$P5" notebooks/outage_{model,alerts}.ipynb
-    "$P5" -m src.outage_bundle --bundle "$AUDIT/outage" --refresh
+    python scripts/prepare_integration.py shared
+    books . notebooks/tower_load_{eda,features}.ipynb
+    python scripts/prepare_integration.py history
+    suite before-tower . tower_load
+    books . notebooks/tower_load_modeling.ipynb
+    suite tower . tower_load
+    python src/inspect_clustering_data.py
+    python src/build_user_features.py
+    run_tests before-clustering . tests/test_clustering.py
+    for file in train_clustering compare_clustering clustering; do python "src/$file.py"; done
+    run_tests clustering . tests/test_clustering.py
+    books . notebooks/outage_{eda,detection,features}.ipynb
+    python -m src.train_outage --selection "$MTS_SELECTION" --output-dir "$AUDIT/outage"
+    books . notebooks/outage_{model,alerts}.ipynb
+    python -m src.outage_bundle --bundle "$AUDIT/outage" --refresh
     for version in reference candidate; do
         out="$AUDIT/june"
         if [[ "$version" == reference ]]; then out="$AUDIT/june-reference"; fi
-        (cd dashboard && "$P234" -m src.check_june --input ../user_behavior/data/interim \
+        (cd dashboard && python -m src.check_june --input ../user_behavior/data/interim \
             --mode "$version" --output "$out")
     done
     deliver
-    "$P5" -m src.outage_bundle
-    suite outage . "$P5" 'outage*'
-    "$P234" -m scripts.check_e2e before "$AUDIT"
+    python -m src.outage_bundle
+    suite outage . 'outage*'
+    python -m scripts.check_e2e before "$AUDIT"
     deliver
-    "$P234" -m scripts.check_e2e after "$AUDIT"
+    python -m scripts.check_e2e after "$AUDIT"
     for test in validation_windows candidate_selection load_evaluation freeze_models e2e; do
-        suite "$test" . "$P234"
+        suite "$test" .
     done
-    suite june dashboard "$P234"
-    suite anomaly_rules dashboard "$P234"
+    suite june dashboard
+    suite anomaly_rules dashboard
 else
-    suite tower . "$P234" tower_load
+    suite tower . tower_load
 fi
-suite integration . "$P234" integration_data
-suite dashboard dashboard "$P234" 'dashboard*'
-suite behavior_inference dashboard "$P234"
+suite integration . integration_data
+suite dashboard dashboard 'dashboard*'
+suite behavior_inference dashboard
 # На занятом порту не проверяем и не останавливаем чужой сервер.
 port="${MTS_PORT:-8501}"
 url="http://127.0.0.1:$port"
-"$P234" -c 'import socket, sys
+python -c 'import socket, sys
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", int(sys.argv[1])))' "$port"
-"$P234" -m streamlit run dashboard/anomaly_dashboard.py --server.address=127.0.0.1 \
+python -m streamlit run dashboard/anomaly_dashboard.py --server.address=127.0.0.1 \
     --server.headless=true --server.port="$port" > "$AUDIT/streamlit.log" 2>&1 &
 server=$!
 stop_server() {
@@ -152,4 +152,4 @@ test "$(cat "$AUDIT/health")" = ok
 curl -fsS -o /dev/null -w '%{http_code}\n' "$url/" | tee "$AUDIT/http"
 test "$(cat "$AUDIT/http")" = 200
 kill -0 "$server"
-"$P234" -m scripts.check_e2e "$mode" "$AUDIT"
+python -m scripts.check_e2e "$mode" "$AUDIT"

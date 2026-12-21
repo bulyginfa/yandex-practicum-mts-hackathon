@@ -1,6 +1,7 @@
 """Отказы при передаче проверяем на копиях, оставляя рабочие данные нетронутыми."""
 
 import json
+import os
 import shutil
 import sys
 import unittest
@@ -90,7 +91,7 @@ class IntegrationDataTest(unittest.TestCase):
             with self.subTest(size=len(invalid)), chdir(self.root), patch.object(integration, "deliver") as send:
                 source.write_bytes(invalid)
                 with self.assertRaisesRegex(ValueError, "clusters_pca.png: повреждён или неверный PNG"):
-                    integration.dashboard("python", retrained=True)
+                    integration.dashboard(retrained=True)
                 send.assert_not_called()
                 self.assertEqual(target.read_bytes(), original)
                 self.assertEqual(target.stat().st_ino, before.st_ino)
@@ -131,8 +132,18 @@ class IntegrationDataTest(unittest.TestCase):
             (folder / integration.SUMMARY).write_text(json.dumps(summary))
         with patch.object(integration, "BEHAVIOR", self.root), patch.object(integration, "deliver") as send:
             with self.assertRaisesRegex(ValueError, "duration.test_samples"):
-                integration.dashboard("python", retrained=True)
+                integration.dashboard(retrained=True)
             send.assert_not_called()
+
+    def test_behavior_uses_current_python_and_own_src(self):
+        with patch.dict(os.environ, PYTHONPATH=str(self.root)), patch.object(
+            integration.subprocess, "run"
+        ) as run:
+            run.return_value.returncode = 0
+            integration.check_behavior()
+        self.assertEqual(run.call_args.args[0][0], sys.executable)
+        self.assertEqual(run.call_args.kwargs["cwd"], integration.BEHAVIOR)
+        self.assertNotIn("PYTHONPATH", run.call_args.kwargs["env"])
 
     def test_retrained_metrics_reject_changed_score(self):
         path = Path("models/tower_load/metrics.json")

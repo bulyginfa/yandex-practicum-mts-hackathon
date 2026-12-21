@@ -24,6 +24,8 @@
 
 Нужны Bash, Python 3.12 с `venv`, Git LFS, curl, OpenMP (`libomp` на macOS, `libgomp1` на Ubuntu) и свободный порт 8501. Начните в корне репозитория и продолжайте в том же терминале.
 
+Для дашборда и полного расчёта используйте одно окружение. Установите [зависимости](requirements.txt) один раз.
+
 ```bash
 unset PYTHONPATH MTS_INPUT_TREE
 WORK="$(mktemp -d)"
@@ -33,10 +35,10 @@ git clone -c core.autocrlf=false --single-branch . "$WORK/demo"
 cd "$WORK/demo"
 git lfs install --local
 git lfs pull
-python3.12 -m venv "$WORK/v234"
-export P234="$WORK/v234/bin/python"
-"$P234" -m pip install -r requirements-tower-load.txt -r requirements-clustering.txt \
-  -r dashboard/requirements-dashboard.txt nbconvert==7.17.2
+python3.12 -m venv "$WORK/.venv"
+source "$WORK/.venv/bin/activate"
+python -m pip install -r requirements.txt
+python -m pip check
 ```
 
 ## Короткий показ
@@ -45,7 +47,7 @@ export P234="$WORK/v234/bin/python"
 
 ```bash
 AUDIT="$WORK/logs/demo" bash scripts/verify_e2e.sh demo
-"$P234" -m streamlit run dashboard/anomaly_dashboard.py --server.address=127.0.0.1
+python -m streamlit run dashboard/anomaly_dashboard.py --server.address=127.0.0.1
 ```
 
 1. **Аномалии.** Выберите 16–30 июня и «Хотя бы одна». Снимите «Необычная длительность». Число сигналов уменьшится с 43 842 до 31 854.
@@ -56,7 +58,9 @@ AUDIT="$WORK/logs/demo" bash scripts/verify_e2e.sh demo
 
 ## Полная проверка от ZIP
 
-После [подготовки](#подготовка) скачайте [архив хакатона](https://drive.google.com/file/d/1TWD3QDBrsn90zxbDom94BF4fR-NOp0Pi/view?usp=sharing) и укажите абсолютный путь в `ZIP`. Если открывали дашборд, остановите его через Ctrl+C. Расчёт занимает несколько часов и обновляет модели и таблицы в отдельном клоне. Из-за разных версий библиотек используем [три окружения](docs/dependencies.md).
+После [подготовки](#подготовка) скачайте [архив хакатона](https://drive.google.com/file/d/1TWD3QDBrsn90zxbDom94BF4fR-NOp0Pi/view?usp=sharing) и укажите абсолютный путь в `ZIP`. Если открывали дашборд, остановите его через Ctrl+C.
+
+Расчёт занимает несколько часов и обновляет модели и таблицы в отдельном клоне. Оставьте то же окружение активным. Скрипт сам настроит ядро Jupyter для всех ноутбуков.
 
 <details>
 <summary>Команды полного запуска</summary>
@@ -69,14 +73,6 @@ git clone -c core.autocrlf=false --single-branch "$WORK/demo" "$WORK/full"
 cd "$WORK/full"
 git lfs install --local
 git lfs pull
-python3.12 -m venv "$WORK/v1"
-python3.12 -m venv "$WORK/v5"
-export P1="$WORK/v1/bin/python" P5="$WORK/v5/bin/python"
-"$P1" -m pip install -r user_behavior/requirements.txt
-"$P5" -m pip install -r requirements-outage.txt
-for py in "$P1" "$P234" "$P5"; do
-  "$py" -m ipykernel install --sys-prefix --name mts
-done
 bash scripts/verify_e2e.sh full
 ```
 

@@ -203,7 +203,7 @@ def finish(audit, full):
             raise ValueError("Изменилась сборка приложения")
     groups.append("behavior_inference")
     counts = {name: test_count((audit / f"{name}.log").read_text()) for name in groups}
-    if counts["behavior_inference"] < 8:
+    if counts["behavior_inference"] < 13:
         raise ValueError("Не все проверки прогнозирования поведения выполнены")
     if any(counts[name] < n for name, n in baseline.items()):
         raise ValueError(f"Не все исходные проверки выполнены {counts}")
